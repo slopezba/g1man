@@ -1,33 +1,582 @@
+Panels:
+  - Class: rviz_common/Displays
+    Help Height: 70
+    Name: Displays
+    Property Tree Widget:
+      Expanded:
+        - /TF1/Frames1
+      Splitter Ratio: 0.5382353067398071
+    Tree Height: 322
 Visualization Manager:
-  Global Options:
-    Fixed Frame: world
+  Class: ""
   Displays:
-    - Class: rviz_default_plugins/RobotModel
-      Name: G1
-      Enabled: true
+    - Alpha: 1
+      Class: rviz_default_plugins/RobotModel
+      Collision Enabled: false
+      Description File: ""
       Description Source: Topic
       Description Topic:
-        Value: /robot_description
+        Depth: 5
         Durability Policy: Transient Local
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /robot_description
+      Enabled: true
+      Links:
+        All Links Enabled: true
+        Expand Joint Details: false
+        Expand Link Details: false
+        Expand Tree: false
+        Link Tree Style: Links in Alphabetic Order
+        d435_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        head_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        imu_in_pelvis:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        imu_in_torso:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        left_ankle_pitch_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        left_ankle_roll_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        left_elbow_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        left_foot_line_contact_lower:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        left_foot_line_contact_upper:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        left_foot_lower_left:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        left_foot_lower_right:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        left_foot_point_contact:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        left_foot_upper_left:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        left_foot_upper_right:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        left_hand_point_contact:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        left_hip_pitch_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        left_hip_roll_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        left_hip_yaw_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        left_knee_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        left_rubber_hand:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        left_shoulder_pitch_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        left_shoulder_roll_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        left_shoulder_yaw_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        left_wrist_pitch_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        left_wrist_roll_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        left_wrist_yaw_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        lidar_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        livox_frame:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        logo_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        mid360_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        pelvis:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        pelvis_contour_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        right_ankle_pitch_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        right_ankle_roll_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        right_elbow_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        right_foot_line_contact_lower:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        right_foot_line_contact_upper:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        right_foot_lower_left:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        right_foot_lower_right:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        right_foot_point_contact:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        right_foot_upper_left:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        right_foot_upper_right:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        right_hand_point_contact:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        right_hip_pitch_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        right_hip_roll_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        right_hip_yaw_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        right_knee_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        right_rubber_hand:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        right_shoulder_pitch_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        right_shoulder_roll_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        right_shoulder_yaw_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        right_wrist_pitch_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        right_wrist_roll_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        right_wrist_yaw_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        torso_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        waist_roll_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        waist_yaw_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+      Mass Properties:
+        Inertia: false
+        Mass: false
+      Name: G1
+      TF Prefix: ""
+      Update Interval: 0
+      Value: true
+      Visual Enabled: true
     - Class: rviz_default_plugins/TF
+      Enabled: true
+      Frame Timeout: 15
+      Frames:
+        All Enabled: true
+        d435_link:
+          Value: true
+        head_link:
+          Value: true
+        imu_in_pelvis:
+          Value: true
+        imu_in_torso:
+          Value: true
+        left_ankle_pitch_link:
+          Value: true
+        left_ankle_roll_link:
+          Value: true
+        left_elbow_link:
+          Value: true
+        left_foot_line_contact_lower:
+          Value: true
+        left_foot_line_contact_upper:
+          Value: true
+        left_foot_lower_left:
+          Value: true
+        left_foot_lower_right:
+          Value: true
+        left_foot_point_contact:
+          Value: true
+        left_foot_upper_left:
+          Value: true
+        left_foot_upper_right:
+          Value: true
+        left_hand_point_contact:
+          Value: true
+        left_hip_pitch_link:
+          Value: true
+        left_hip_roll_link:
+          Value: true
+        left_hip_yaw_link:
+          Value: true
+        left_knee_link:
+          Value: true
+        left_rubber_hand:
+          Value: true
+        left_shoulder_pitch_link:
+          Value: true
+        left_shoulder_roll_link:
+          Value: true
+        left_shoulder_yaw_link:
+          Value: true
+        left_wrist_pitch_link:
+          Value: true
+        left_wrist_roll_link:
+          Value: true
+        left_wrist_yaw_link:
+          Value: true
+        lidar_link:
+          Value: true
+        livox_frame:
+          Value: true
+        logo_link:
+          Value: true
+        mid360_link:
+          Value: true
+        pelvis:
+          Value: true
+        pelvis_contour_link:
+          Value: true
+        right_ankle_pitch_link:
+          Value: true
+        right_ankle_roll_link:
+          Value: true
+        right_elbow_link:
+          Value: true
+        right_foot_line_contact_lower:
+          Value: true
+        right_foot_line_contact_upper:
+          Value: true
+        right_foot_lower_left:
+          Value: true
+        right_foot_lower_right:
+          Value: true
+        right_foot_point_contact:
+          Value: true
+        right_foot_upper_left:
+          Value: true
+        right_foot_upper_right:
+          Value: true
+        right_hand_point_contact:
+          Value: true
+        right_hip_pitch_link:
+          Value: true
+        right_hip_roll_link:
+          Value: true
+        right_hip_yaw_link:
+          Value: true
+        right_knee_link:
+          Value: true
+        right_rubber_hand:
+          Value: true
+        right_shoulder_pitch_link:
+          Value: true
+        right_shoulder_roll_link:
+          Value: true
+        right_shoulder_yaw_link:
+          Value: true
+        right_wrist_pitch_link:
+          Value: true
+        right_wrist_roll_link:
+          Value: true
+        right_wrist_yaw_link:
+          Value: true
+        torso_link:
+          Value: true
+        waist_roll_link:
+          Value: true
+        waist_yaw_link:
+          Value: true
+        world:
+          Value: true
+      Marker Scale: 0.15000000596046448
       Name: TF
-      Enabled: true
-      Marker Scale: 0.15
-      Show Names: true
-      Show Axes: true
       Show Arrows: true
-      Show Frames: true
+      Show Axes: true
+      Show Names: true
+      Tree:
+        world:
+          pelvis:
+            imu_in_pelvis:
+              {}
+            left_hip_pitch_link:
+              left_hip_roll_link:
+                left_hip_yaw_link:
+                  left_knee_link:
+                    left_ankle_pitch_link:
+                      left_ankle_roll_link:
+                        left_foot_line_contact_lower:
+                          {}
+                        left_foot_line_contact_upper:
+                          {}
+                        left_foot_lower_left:
+                          {}
+                        left_foot_lower_right:
+                          {}
+                        left_foot_point_contact:
+                          {}
+                        left_foot_upper_left:
+                          {}
+                        left_foot_upper_right:
+                          {}
+            pelvis_contour_link:
+              {}
+            right_hip_pitch_link:
+              right_hip_roll_link:
+                right_hip_yaw_link:
+                  right_knee_link:
+                    right_ankle_pitch_link:
+                      right_ankle_roll_link:
+                        right_foot_line_contact_lower:
+                          {}
+                        right_foot_line_contact_upper:
+                          {}
+                        right_foot_lower_left:
+                          {}
+                        right_foot_lower_right:
+                          {}
+                        right_foot_point_contact:
+                          {}
+                        right_foot_upper_left:
+                          {}
+                        right_foot_upper_right:
+                          {}
+            waist_yaw_link:
+              waist_roll_link:
+                torso_link:
+                  d435_link:
+                    {}
+                  head_link:
+                    lidar_link:
+                      {}
+                  imu_in_torso:
+                    {}
+                  left_shoulder_pitch_link:
+                    left_shoulder_roll_link:
+                      left_shoulder_yaw_link:
+                        left_elbow_link:
+                          left_wrist_roll_link:
+                            left_wrist_pitch_link:
+                              left_wrist_yaw_link:
+                                left_rubber_hand:
+                                  left_hand_point_contact:
+                                    {}
+                  logo_link:
+                    {}
+                  mid360_link:
+                    livox_frame:
+                      {}
+                  right_shoulder_pitch_link:
+                    right_shoulder_roll_link:
+                      right_shoulder_yaw_link:
+                        right_elbow_link:
+                          right_wrist_roll_link:
+                            right_wrist_pitch_link:
+                              right_wrist_yaw_link:
+                                right_rubber_hand:
+                                  right_hand_point_contact:
+                                    {}
+      Update Interval: 0
+      Value: true
     - Class: rviz_default_plugins/InteractiveMarkers
+      Enable Transparency: true
+      Enabled: true
+      Interactive Markers Namespace: /task_priority/tasks/right_pose/interactive_marker
       Name: Left Hand Target
-      Enabled: true
-      Update Topic: /task_priority/tasks/left_pose/interactive_marker/update
+      Show Axes: false
+      Show Descriptions: true
+      Show Visual Aids: false
+      Value: true
     - Class: rviz_default_plugins/InteractiveMarkers
-      Name: Right Hand Target
+      Enable Transparency: true
       Enabled: true
-      Update Topic: /task_priority/tasks/right_pose/interactive_marker/update
+      Interactive Markers Namespace: /task_priority/tasks/left_pose/interactive_marker
+      Name: Right Hand Target
+      Show Axes: false
+      Show Descriptions: true
+      Show Visual Aids: false
+      Value: true
+    - Class: rviz_default_plugins/MarkerArray
+      Enabled: true
+      Name: Zip Tie
+      Topic:
+        Value: /g1/brida/markers
+      Value: true
+  Enabled: true
+  Global Options:
+    Background Color: 48; 48; 48
+    Fixed Frame: world
+    Frame Rate: 30
+  Name: root
+  Tools:
+    - Class: rviz_default_plugins/Interact
+      Hide Inactive Objects: true
+  Transformation:
+    Current:
+      Class: rviz_default_plugins/TF
+  Value: true
   Views:
     Current:
       Class: rviz_default_plugins/Orbit
-      Distance: 2.5
-      Pitch: 0.25
-      Yaw: 0.6
+      Distance: 1.1106758117675781
+      Enable Stereo Rendering:
+        Stereo Eye Separation: 0.05999999865889549
+        Stereo Focal Distance: 1
+        Swap Stereo Eyes: false
+        Value: false
+      Focal Point:
+        X: 0.27425578236579895
+        Y: 0.017750905826687813
+        Z: -0.007442002184689045
+      Focal Shape Fixed Size: true
+      Focal Shape Size: 0.05000000074505806
+      Invert Z Axis: false
+      Name: Current View
+      Near Clip Distance: 0.009999999776482582
+      Pitch: 0.7499996423721313
+      Target Frame: <Fixed Frame>
+      Value: Orbit (rviz_default_plugins)
+      Yaw: 0.4600051939487457
+    Saved: ~
+Window Geometry:
+  Displays:
+    collapsed: false
+  Height: 543
+  Hide Left Dock: false
+  Hide Right Dock: false
+  QMainWindow State: 000000ff00000000fd000000010000000000000156000001c5fc0200000001fb000000100044006900730070006c006100790073010000003d000001c5000000c900ffffff000001e1000001c500000004000000040000000800000008fc0000000100000002000000010000000a0054006f006f006c00730100000000ffffffff0000000000000000
+  Width: 829
+  X: 503
+  Y: 235

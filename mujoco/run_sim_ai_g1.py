@@ -23,6 +23,7 @@ from unitree_sdk2py.idl.default import unitree_hg_msg_dds__LowCmd_
 from unitree_sdk2py.idl.unitree_hg.msg.dds_ import LowCmd_, LowState_
 
 from simulator.config import DOMAIN_ID, initialize_dds
+from simulator.standing_pose import STANDING_ANGLES
 
 ARM_JOINTS = range(15, 29)
 ARM_WEIGHT_INDEX = 29
@@ -116,14 +117,7 @@ class HolosomaLocomotion:
         self.session = ort.InferenceSession(model_path)
         self.input_name = self.session.get_inputs()[0].name
         
-        self.default_angles = np.zeros(29, dtype=np.float32)
-        self.default_angles[[0, 6]] = -0.312    
-        self.default_angles[[3, 9]] = 0.669     
-        self.default_angles[[4, 10]] = -0.363   
-        self.default_angles[[15, 22]] = 0.2     
-        self.default_angles[16] = 0.2           
-        self.default_angles[23] = -0.2          
-        self.default_angles[[18, 25]] = 0.6     
+        self.default_angles = np.array(STANDING_ANGLES, dtype=np.float32)
 
         self.last_action = np.zeros(29, dtype=np.float32)
         self.control_freq = 50 

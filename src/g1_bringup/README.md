@@ -64,27 +64,31 @@ Bringup loads TPIK, sets a typed empty integer array on its parameter
 service, then configures it to inactive.
 
 
-## Interactive targets and joystick
+## Bimanual zip tie and ground-control station
 
-RViz hand markers publish targets in `world` to the left and right TPIK pose tasks.
-**Teleop does not work in phase 1.** Although `teleop:=true` starts `joy_node` and
-the installed `sura_teleop` node with the G1 parameter profile, the stock node
-requires a base pose task in addition to the arm pose tasks. G1 phase 1 has no base
-pose task. Support is planned for phase 2. Keep `teleop:=false` in phase 1.
-The profile also names nominal tasks `left_nominal` and `right_nominal`.
-The G1 profile maps both controller-manager clients to `/controller_manager`,
-disables vehicle and legacy arm controller names, and uses `/joint_states`.
+Run these commands in separate terminals with the same workspace and DDS settings.
 
-Xbox style mapping (indices match the configured `joy_node` message):
+```bash
+ros2 launch g1_bringup g1_tpik.launch.py scene:=zip_tie
+ros2 launch g1_bringup g1_gcs.launch.py
+```
 
-- Left stick button enters arm mode; right stick button exits to AUV mode.
-- RB + D-pad left/right enables the left/right pose task; RB + D-pad down enables
-  the base pose task. LB + the same D-pad directions disables the corresponding task.
-- D-pad left/right without a modifier selects the left/right task for stick feedforward.
-- X toggles the left nominal task; B toggles the right nominal task.
-- With a hand selected, left stick axes 0/1 and right stick axes 3/4 provide
-  Cartesian feedforward; triggers (axes 2 and 5) command the selected hand gripper
-  when supported by the configured controllers.
+The simulator attaches the zip tie head to the left rubber hand and the strip
+10 cm from its free tip to the right rubber hand. RViz shows the tie, the robot
+and the two interactive targets. Use RB + Y to toggle TPIK, RB + D-pad
+left/right to select and enable a hand, and LB + D-pad left/right to disable
+it. The sticks command XYZ and yaw, and LB + right stick commands roll and
+pitch. See the [G1 teleop README](../g1_teleop/README.md) for the full map.
 
-Controller layout can vary by joystick driver; check `ros2 topic echo /joy` if
-these indices do not match the device.
+MuJoCo loads the meshes from the installed `cirtesub_stonefish` share. If the
+share lacks the assets, set `G1_ZIP_TIE_ASSET_DIR` to the source
+`data/zip_tie/articulated_24` directory. The simulator publishes the head and
+tip poses and the RViz markers in `pelvis` under `/g1/brida/`.
+
+The offline check uses the production 5 ms timestep, joint PD, and a virtual
+upright support for the pelvis. It reports weld errors, segment speed and reset
+alignment after three seconds of simulated time.
+
+```bash
+./mujoco/simulator/check_zip_tie.py  # from the repository root
+```

@@ -1,0 +1,36 @@
+g1_teleop:
+  ros__parameters:
+    rate: 20.0
+    joy_timeout: 0.5
+    feedforward_linear_gain: 0.2
+    feedforward_angular_gain: 0.2
+    joy_topic: /joy
+    command_frame: torso_link
+    task_ids: [left_pose, right_pose]
+    task_topic_prefix: /task_priority/tasks
+    controller: task_priority_controller
+    list_controllers_service: /controller_manager/list_controllers
+    configure_controller_service: /controller_manager/configure_controller
+    switch_controller_service: /controller_manager/switch_controller
+    list_tasks_service: /list_tasks
+    set_task_enabled_service: /set_task_enabled
+    service_timeout: 3.0
+    buttons:
+      lb: 4
+      rb: 5
+      y: 3
+    axes:
+      hat_horizontal: 6
+      surge: 4
+      sway: 3
+      heave: 1
+      yaw: 0
+      roll: 3
+      pitch: 4
+    scales:
+      surge: 1.0
+      sway: -1.0
+      heave: 1.0
+      yaw: -1.0
+      roll: -1.0
+      pitch: -1.0

@@ -11,7 +11,9 @@ from launch.substitutions import LaunchConfiguration
 def start_simulation(context):
     share_dir = get_package_share_directory('g1_sim')
     simulator_dir = os.path.join(share_dir, 'simulator')
-    sim_cmd = [sys.executable, 'unitree_mujoco.py']
+    sim_cmd = [
+        sys.executable, 'unitree_mujoco.py', '--scene', LaunchConfiguration('scene').perform(context),
+    ]
     policy_cmd = [
         sys.executable, 'run_sim_ai_g1.py', '--policy-only',
         '--cmd-vel-topic', LaunchConfiguration('cmd_vel_topic').perform(context),
@@ -36,6 +38,7 @@ def generate_launch_description():
         DeclareLaunchArgument('legacy_udp_arms', default_value='false'),
         DeclareLaunchArgument('perception_bridge', default_value='false'),
         DeclareLaunchArgument('publish_joint_states', default_value='false'),
+        DeclareLaunchArgument('scene', default_value='default', choices=['default', 'zip_tie']),
         DeclareLaunchArgument('headless', default_value='false'),
         OpaqueFunction(function=start_simulation),
     ])

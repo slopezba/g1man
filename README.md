@@ -52,9 +52,25 @@ The simulation build in this repository includes `g1_sim` and the `unitree_api`,
 
 Start the installed simulation with `ros2 launch g1_sim g1_sim.launch.py`. The FastSAC policy owns the legs and waist. Publish arm commands to `/arm_sdk` for joints 15–28 with the blend weight in `motor_cmd[29].q`, and send pelvis-frame base velocity as a Twist on `/g1/cmd_vel`.
 
+### Bimanual zip tie and G1 GCS
+
+With the workspace sourced in both terminals and the same DDS settings, run the
+robot stack and ground-control station separately.
+
+```bash
+ros2 launch g1_bringup g1_tpik.launch.py scene:=zip_tie
+ros2 launch g1_bringup g1_gcs.launch.py
+```
+
+The GCS opens RViz, interactive hand targets, and joystick teleop. RB + Y toggles
+TPIK. RB + D-pad left/right enables and selects a hand, and LB + D-pad left/right
+disables it. The sticks command XYZ and yaw. Hold LB for roll and pitch.
+See the [G1 teleop button map](src/g1_teleop/README.md) and
+[zip tie asset and offline check instructions](src/g1_bringup/README.md#bimanual-zip-tie-and-ground-control-station).
+
 ## ros2_control / TPIK
 
-Build and source `g1_ros2_control` and `g1_bringup` in the Humble
+Build and source `g1_ros2_control`, `g1_bringup`, and `g1_teleop` in the Humble
 workspace with `task_priority_kinematic_control` and its dependencies.
 Use the same [DDS settings](mujoco/README.md) in the launch and CLI terminals.
 

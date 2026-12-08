@@ -19,7 +19,7 @@ locker = threading.Lock()
 stopping = False
 
 
-def ResetServerThread():
+def ResetServerThread(zip_tie):
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         sock.bind(('127.0.0.1', 6005))
@@ -32,6 +32,9 @@ def ResetServerThread():
                 if data == b"reset":
                     print("\n[INFO] 💥 ¡Simulador recibe orden! Teletransportando a G1...")
                     with locker:
+                        if zip_tie is not None:
+                            zip_tie.place_standing(mj_data)
+                            continue
                         # 1. Elevamos a la altura de la cadera (Mantenemos X e Y)
                         mj_data.qpos[2] = 0.793
 
@@ -54,7 +57,7 @@ def ResetServerThread():
                 print(f"[ERROR] Fallo en el teletransporte de MuJoCo: {e}")
 
 
-def SimulationThread():
+def SimulationThread(zip_tie_publisher):
     global mj_data, mj_model
 
     config.initialize_dds()
@@ -65,19 +68,23 @@ def SimulationThread():
     if config.PRINT_SCENE_INFORMATION:
         unitree.PrintSceneInformation()
 
+    next_publication = 0.0
     while not stopping and (viewer is None or viewer.is_running()):
         step_start = time.perf_counter()
 
-        locker.acquire()
-
-        if config.ENABLE_ELASTIC_BAND:
-            if elastic_band.enable:
-                mj_data.xfrc_applied[band_attached_link, :3] = elastic_band.Advance(
-                    mj_data.qpos[:3], mj_data.qvel[:3]
-                )
-        mujoco.mj_step(mj_model, mj_data)
-
-        locker.release()
+        with locker:
+            if config.ENABLE_ELASTIC_BAND:
+                if elastic_band.enable:
+                    mj_data.xfrc_applied[band_attached_link, :3] = elastic_band.Advance(
+                        mj_data.qpos[:3], mj_data.qvel[:3]
+                    )
+            # Keep the fitted standing pose until FastSAC has read LowState
+            # and sent its first motor command.
+            if zip_tie_publisher is None or unitree.received_low_cmd:
+                mujoco.mj_step(mj_model, mj_data)
+            if zip_tie_publisher is not None and step_start >= next_publication:
+                zip_tie_publisher.publish_geometry(mj_model, mj_data)
+                next_publication = step_start + 1.0 / 30.0
 
         time_until_next_step = mj_model.opt.timestep - (
             time.perf_counter() - step_start
@@ -142,13 +149,23 @@ def main():
 
     parser = argparse.ArgumentParser(description="Run the G1 MuJoCo simulator.")
     parser.add_argument("--headless", action="store_true", help="Disable the viewer and camera streams.")
+    parser.add_argument("--scene", choices=["default", "zip_tie"], default="default")
     args = parser.parse_args()
     signal.signal(signal.SIGINT, request_stop)
     signal.signal(signal.SIGTERM, request_stop)
 
     scene_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), config.ROBOT_SCENE)
-    mj_model = mujoco.MjModel.from_xml_path(scene_path)
+    zip_tie = None
+    if args.scene == "zip_tie":
+        from zip_tie import ZipTie
+
+        zip_tie = ZipTie(scene_path, config.SIMULATE_DT)
+        mj_model = zip_tie.model
+    else:
+        mj_model = mujoco.MjModel.from_xml_path(scene_path)
     mj_data = mujoco.MjData(mj_model)
+    if zip_tie is not None:
+        zip_tie.place_standing(mj_data)
 
     viewer = None
     if config.ENABLE_ELASTIC_BAND:
@@ -168,7 +185,7 @@ def main():
 
     time.sleep(0.2)
 
-    workers = [Thread(target=ResetServerThread, daemon=True)]
+    workers = [Thread(target=ResetServerThread, args=(zip_tie,), daemon=True)]
     if viewer is not None:
         workers.extend([
             Thread(target=PhysicsViewerThread, daemon=True),
@@ -177,15 +194,30 @@ def main():
     for worker in workers:
         worker.start()
 
+    publisher = None
+    ros_context = None
     try:
+        if zip_tie is not None and not stopping:
+            import rclpy
+            from rclpy.signals import SignalHandlerOptions
+            from zip_tie_ros import ZipTiePublisher
+
+            ros_context = rclpy.Context()
+            rclpy.init(context=ros_context, domain_id=config.DOMAIN_ID,
+                       signal_handler_options=SignalHandlerOptions.NO)
+            publisher = ZipTiePublisher(zip_tie, context=ros_context)
         if not stopping:
-            SimulationThread()
+            SimulationThread(publisher)
     finally:
         stopping = True
         for worker in workers:
             worker.join(timeout=0.5)
         if viewer is not None:
             viewer.close()
+        if publisher is not None:
+            publisher.destroy_node()
+        if ros_context is not None:
+            ros_context.try_shutdown()
 
 
 if __name__ == "__main__":

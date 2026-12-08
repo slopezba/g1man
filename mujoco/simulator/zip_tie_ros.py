@@ -1,0 +1,55 @@
+"""Publish the zip tie geometry in the G1 pelvis frame."""
+
+import mujoco as mj
+import rclpy
+from geometry_msgs.msg import Point, PoseStamped
+from rclpy.node import Node
+from visualization_msgs.msg import Marker, MarkerArray
+
+from zip_tie import HEAD, TIP, quaternion
+
+
+class ZipTiePublisher(Node):
+    def __init__(self, tie, context):
+        super().__init__('g1_zip_tie', context=context)
+        self.segment_names = tie.segment_names
+        self.markers = self.create_publisher(MarkerArray, '/g1/brida/markers', 10)
+        self.head_pose = self.create_publisher(PoseStamped, '/g1/brida/head_pose', 10)
+        self.tip_pose = self.create_publisher(PoseStamped, '/g1/brida/tip_pose', 10)
+
+    def publish_geometry(self, model, data):
+        if not rclpy.ok(context=self.context):
+            return
+        mj.mj_kinematics(model, data)
+        pelvis = data.body('pelvis')
+        world_to_pelvis = pelvis.xmat.reshape(3, 3).T
+        stamp = self.get_clock().now().to_msg()
+
+        def point(position):
+            x, y, z = (world_to_pelvis @ (position - pelvis.xpos)).tolist()
+            return Point(x=x, y=y, z=z)
+
+        def pose(site_name):
+            site = data.site(site_name)
+            result = PoseStamped()
+            result.header.frame_id = 'pelvis'
+            result.header.stamp = stamp
+            result.pose.position = point(site.xpos)
+            orientation = quaternion(world_to_pelvis @ site.xmat.reshape(3, 3)).tolist()
+            (result.pose.orientation.w, result.pose.orientation.x,
+             result.pose.orientation.y, result.pose.orientation.z) = orientation
+            return result
+
+        head, tip = pose(HEAD), pose(TIP)
+        self.head_pose.publish(head)
+        self.tip_pose.publish(tip)
+        box = Marker(header=head.header, ns='brida', id=0, type=Marker.CUBE, pose=head.pose)
+        box.scale.x, box.scale.y, box.scale.z = 0.025, 0.035, 0.025
+        box.color.r, box.color.a = 1.0, 1.0
+        strip = Marker(header=head.header, ns='brida', id=1, type=Marker.LINE_STRIP)
+        strip.pose.orientation.w = 1.0
+        strip.scale.x = 0.008
+        strip.color.r = strip.color.g = strip.color.b = strip.color.a = 1.0
+        strip.points = [point(data.body(name).xpos) for name in self.segment_names]
+        strip.points.append(tip.pose.position)
+        self.markers.publish(MarkerArray(markers=[box, strip]))

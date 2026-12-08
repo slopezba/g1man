@@ -1,0 +1,212 @@
+"""Runtime assembly and reset of the bimanually grasped zip tie."""
+
+import json
+import math
+import os
+from pathlib import Path
+
+import mujoco as mj
+import numpy as np
+
+if __package__:
+    from .standing_pose import STANDING_ANGLES
+else:
+    from standing_pose import STANDING_ANGLES
+
+HEAD = 'brida_head'
+TIP = 'brida_tip'
+HANDS = ('left_wrist_yaw_link', 'right_wrist_yaw_link')
+HAND_OFFSETS = ((0.0415, 0.003, 0), (0.0415, -0.003, 0))
+GRASP_SITES = (('brida_left_hand', HEAD), ('brida_right_hand', 'brida_grip'))
+
+
+def asset_directory():
+    try:
+        from ament_index_python.packages import PackageNotFoundError, get_package_share_directory
+
+        try:
+            installed = Path(get_package_share_directory('cirtesub_stonefish'))
+            directory = installed / 'data/zip_tie/articulated_24'
+            if (directory / 'asset.json').is_file():
+                return directory
+        except PackageNotFoundError:
+            pass
+    except ImportError:
+        pass
+    source = os.environ.get('G1_ZIP_TIE_ASSET_DIR')
+    if source and (Path(source) / 'asset.json').is_file():
+        return Path(source).resolve()
+    raise FileNotFoundError('Install the cirtesub_stonefish zip tie assets or set '
+                            'G1_ZIP_TIE_ASSET_DIR to the articulated_24 directory')
+
+
+def motor_addresses(model):
+    joints = model.actuator_trnid[:, 0]
+    return model.jnt_qposadr[joints], model.jnt_dofadr[joints]
+
+
+def quaternion(rotation):
+    quat = np.empty(4)
+    mj.mju_mat2Quat(quat, rotation.ravel())
+    return quat
+
+
+def unit(vector):
+    return vector / np.linalg.norm(vector)
+
+
+def initial_shape(left, right, root_offset, lengths, count):
+    """Fit a planar circular arc through the two grasp points."""
+    chord = unit(right - left)
+    soft_axis = unit(np.cross(chord, [0, 0, -1]))
+    head_frame = np.column_stack((soft_axis, np.cross(-chord, soft_axis), -chord))
+    indices = np.arange(len(lengths))
+    for _ in range(12):
+        root = left + head_frame @ root_offset
+        direction = unit(right - root)
+        distance = np.linalg.norm(right - root)
+        down = np.cross(soft_axis, direction)
+        if distance > lengths.sum():
+            raise ValueError('Standing hand spacing exceeds zip tie reach')
+
+        low, high = 0., 2 * math.pi / len(lengths)
+        for _ in range(45):
+            turn = (low + high) / 2
+            chord_sum = np.dot(lengths, np.exp(1j * indices * turn))
+            if abs(chord_sum) > distance:
+                low = turn
+            else:
+                high = turn
+
+        # Center the arc using the partial link at the grip. Align the
+        # head with the emerging strip to avoid preloading the first hinge.
+        start = np.angle(chord_sum)
+        outgoing = math.cos(start) * direction + math.sin(start) * down
+        head_to_first = math.atan2(np.dot(outgoing, head_frame[:, 1]),
+                                   -np.dot(outgoing, head_frame[:, 2]))
+        if abs(head_to_first) < 1e-12:
+            break
+        head_frame = np.column_stack((soft_axis, np.cross(-outgoing, soft_axis), -outgoing))
+    else:
+        raise ValueError('Could not fit the standing zip tie arc')
+
+    angles = np.zeros(count)
+    angles[0] = head_to_first
+    angles[1:len(lengths)] = -turn
+    return head_frame, angles
+
+
+def add_meshes(spec, body, directory, entry, offset, color):
+    for kind in ('physical', 'visual'):
+        physical = kind == 'physical'
+        name = f'{body.name}_{kind}'
+        spec.add_mesh(name=name, file=str(directory / entry[kind]))
+        body.add_geom(
+            name=name, type=mj.mjtGeom.mjGEOM_MESH, meshname=name, pos=offset,
+            density=1140 if physical else 0, rgba=(*color, 0 if physical else 1),
+            contype=2 if physical else 0, conaffinity=2 if physical else 0,
+            group=3 if physical else 2,
+        )
+
+
+class ZipTie:
+    def __init__(self, scene_path, timestep):
+        directory = asset_directory()
+        asset = json.loads((directory / 'asset.json').read_text())
+        segments = asset['segments']
+        length = asset['length'] / len(segments)
+        grip_distance = asset['length'] - 0.10
+        grip_index = int(grip_distance / length)
+        grip_offset = grip_distance - grip_index * length
+        head_origin = np.array(asset['head']['origin'])
+        root_offset = np.array(asset['root']) - head_origin
+
+        spec = mj.MjSpec.from_file(str(scene_path))
+        spec.option.timestep = timestep
+        spec.option.integrator = mj.mjtIntegrator.mjINT_IMPLICITFAST
+        for geom in spec.geoms:
+            # The welds carry the grasp. Preserve environment and strip
+            # self-contact while filtering contacts with the robot.
+            body = geom.parent
+            while body.name not in ('world', 'pelvis'):
+                body = body.parent
+            if body.name == 'world' and geom.conaffinity:
+                geom.conaffinity |= 2
+
+        head = spec.worldbody.add_body(name=HEAD)
+        head.add_freejoint(name='brida_free')
+        head.add_site(name=HEAD, rgba=[0, 0, 0, 0])
+        add_meshes(spec, head, directory, asset['head'], [0, 0, 0], (1, 0, 0))
+
+        width, thickness, young, poisson = 0.008, 0.0015, 1e9, 0.4
+        shear = young / (2 * (1 + poisson))
+        torsion = width * thickness**3 / 3 * (1 - 0.63 * thickness / width)
+        stiffnesses = (
+            young * width * thickness**3 / (12 * length),
+            young * thickness * width**3 / (12 * length),
+            shear * torsion / length,
+        )
+        parent = head
+        previous = head_origin
+        self.segment_names = []
+        for index, entry in enumerate(segments):
+            name = f'brida_strip_{index:02}'
+            self.segment_names.append(name)
+            joint = np.array(entry['joint'])
+            body = parent.add_body(name=name, pos=joint - previous)
+            # Joint damping and a small reflected inertia stabilize the
+            # low-mass hinge dynamics at 5 ms. Link inertias come from the meshes.
+            for axis_index, (axis, stiffness) in enumerate(zip(np.eye(3), stiffnesses)):
+                body.add_joint(
+                    name=f'{name}_{axis_index}', type=mj.mjtJoint.mjJNT_HINGE,
+                    axis=axis, stiffness=stiffness, damping=timestep * stiffness,
+                    armature=5e-5,
+                )
+            add_meshes(spec, body, directory, entry, np.array(entry['origin']) - joint, (1, 1, 1))
+            if index == grip_index:
+                body.add_site(name='brida_grip', pos=[0, 0, -grip_offset], rgba=[0, 0, 0, 0])
+            if index == len(segments) - 1:
+                body.add_site(name=TIP, pos=[0, 0, -length], rgba=[0, 0, 0, 0])
+            parent, previous = body, joint
+
+        # Derive the local hand-site orientations at the fitted standing pose.
+        model = spec.compile()
+        data = mj.MjData(model)
+        data.qpos[motor_addresses(model)[0]] = STANDING_ANGLES
+        mj.mj_forward(model, data)
+        wrists = [data.body(name) for name in HANDS]
+        left, right = [wrist.xpos + wrist.xmat.reshape(3, 3) @ offset
+                       for wrist, offset in zip(wrists, HAND_OFFSETS)]
+        rotation, self.angles = initial_shape(
+            left, right, root_offset, np.array([length] * grip_index + [grip_offset]), len(segments),
+        )
+        data.joint('brida_free').qpos[:] = [*left, *quaternion(rotation)]
+        for name, angle in zip(self.segment_names, self.angles):
+            data.joint(f'{name}_0').qpos[0] = angle
+        mj.mj_forward(model, data)
+        for wrist, offset, (hand_site, tie_site) in zip(wrists, HAND_OFFSETS, GRASP_SITES):
+            orientation = wrist.xmat.reshape(3, 3).T @ data.site(tie_site).xmat.reshape(3, 3)
+            spec.body(wrist.name).add_site(name=hand_site, pos=offset, quat=quaternion(orientation),
+                                     rgba=[0, 0, 0, 0])
+            spec.add_equality(name=f'{hand_site}_weld', type=mj.mjtEq.mjEQ_WELD,
+                              objtype=mj.mjtObj.mjOBJ_SITE, name1=hand_site, name2=tie_site,
+                              active=True, solref=[2 * timestep, 1], data=[0] * 10 + [0.02, 0])
+
+        self.model = spec.compile()
+        self.motor_qpos, self.motor_dofs = motor_addresses(self.model)
+
+    def place_standing(self, data):
+        """Place the robot and fit both grasps, preserving the base XY position."""
+        data.qpos[2:7] = self.model.qpos0[2:7]
+        data.qpos[self.motor_qpos] = STANDING_ANGLES
+        data.qvel[:] = 0
+        data.qacc_warmstart[:] = 0
+        data.eq_active[:] = self.model.eq_active0
+        mj.mj_kinematics(self.model, data)
+        site = data.site(GRASP_SITES[0][0])
+        data.joint('brida_free').qpos[:] = [*site.xpos, *quaternion(site.xmat)]
+        for name, angle in zip(self.segment_names, self.angles):
+            data.joint(f'{name}_0').qpos[0] = angle
+            for axis in (1, 2):
+                data.joint(f'{name}_{axis}').qpos[0] = 0
+        mj.mj_forward(self.model, data)

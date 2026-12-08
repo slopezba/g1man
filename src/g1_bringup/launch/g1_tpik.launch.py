@@ -66,7 +66,10 @@ def launch_setup(context):
                 FindPackageShare('g1_sim'), 'launch', 'g1_sim.launch.py',
             ])),
             condition=IfCondition(LaunchConfiguration('start_sim')),
-            launch_arguments={'headless': LaunchConfiguration('headless')}.items(),
+            launch_arguments={
+                'headless': LaunchConfiguration('headless'),
+                'scene': LaunchConfiguration('scene'),
+            }.items(),
         ),
         Node(
             package='robot_state_publisher',
@@ -111,18 +114,6 @@ def launch_setup(context):
             condition=IfCondition(LaunchConfiguration('markers')),
         ),
         Node(
-            package='joy', executable='joy_node', name='joy_node',
-            parameters=[{'device_id': 0, 'deadzone': 0.05, 'autorepeat_rate': 20.0}],
-            condition=IfCondition(LaunchConfiguration('teleop')),
-            output='screen',
-        ),
-        Node(
-            package='sura_teleop', executable='cirtesub_teleop', name='sura_teleop',
-            parameters=[str(bringup / 'config' / 'g1_teleop.yaml')],
-            condition=IfCondition(LaunchConfiguration('teleop')),
-            output='screen',
-        ),
-        Node(
             package='rviz2',
             executable='rviz2',
             arguments=['-d', str(bringup / 'config' / 'g1.rviz')],
@@ -139,7 +130,7 @@ def generate_launch_description():
         DeclareLaunchArgument('rviz', default_value='false'),
         DeclareLaunchArgument('markers', default_value=LaunchConfiguration('rviz')),
         DeclareLaunchArgument('publish_world_tf', default_value='true'),
-        DeclareLaunchArgument('teleop', default_value='false'),
+        DeclareLaunchArgument('scene', default_value='default', choices=['default', 'zip_tie']),
         DeclareLaunchArgument('headless', default_value='false'),
         OpaqueFunction(function=launch_setup),
     ])

@@ -45,6 +45,7 @@ class UnitreeSdk2Bridge:
         self.idl_type = (self.num_motor > NUM_MOTOR_IDL_GO) # 0: unitree_go, 1: unitree_hg
 
         self.joystick = None
+        self.received_low_cmd = False
 
         # Check sensor
         for i in range(self.dim_motor_sensor, self.mj_model.nsensor):
@@ -121,6 +122,7 @@ class UnitreeSdk2Bridge:
                         - self.mj_data.sensordata[i + self.num_motor]
                     )
                 )
+            self.received_low_cmd = True
 
     def PublishLowState(self):
         if self.mj_data != None:
