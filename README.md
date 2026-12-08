@@ -45,3 +45,9 @@ source install/setup.bash
 
 Please refer to the individual README.md files inside each subdirectory for specific execution instructions.
 
+
+## MuJoCo simulation for ros2_control
+
+The simulation build in this repository includes `g1_sim` and the `unitree_api`, `unitree_go`, and `unitree_hg` message packages. See the [MuJoCo setup guide](mujoco/README.md) for the pip dependencies, editable Unitree SDK install, and DDS configuration using `ROS_DOMAIN_ID` and `G1_DDS_INTERFACE`.
+
+Start the installed simulation with `ros2 launch g1_sim g1_sim.launch.py`. The FastSAC policy owns the legs and waist. Publish arm commands to `/arm_sdk` for joints 15–28 with the blend weight in `motor_cmd[29].q`, and send pelvis-frame base velocity as a Twist on `/g1/cmd_vel`.

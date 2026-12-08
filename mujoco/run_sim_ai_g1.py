@@ -1,42 +1,94 @@
-import os
-import sys
-import time
+import argparse
+import atexit
+import json
 import math
+import os
+import socket
+import subprocess
+import sys
+import threading
+import time
+
 import numpy as np
 import onnxruntime as ort
-import subprocess
-import socket
-import json
-import threading
-import atexit
-
-# --- CONFIGURACIÓN ROS 2 ---
 import rclpy
+from geometry_msgs.msg import Twist
 from rclpy.node import Node
 from sensor_msgs.msg import JointState
-
-# --- CONFIGURACIÓN CRÍTICA: Desactivar SharedMemory para evitar temblores y crashes ---
-os.environ["CYCLONEDDS_URI"] = """<CycloneDDS>
-    <Domain>
-        <SharedMemory>
-            <Enable>false</Enable>
-        </SharedMemory>
-    </Domain>
-</CycloneDDS>"""
-
-from unitree_sdk2py.core.channel import ChannelFactoryInitialize
 from unitree_sdk2py.core.channel import ChannelPublisher, ChannelSubscriber
-from unitree_sdk2py.idl.default import unitree_hg_msg_dds__LowState_
 from unitree_sdk2py.idl.default import unitree_hg_msg_dds__LowCmd_
-from unitree_sdk2py.idl.unitree_hg.msg.dds_ import LowState_
-from unitree_sdk2py.idl.unitree_hg.msg.dds_ import LowCmd_
+from unitree_sdk2py.idl.unitree_hg.msg.dds_ import LowCmd_, LowState_
 
-# =======================================================================
-# CLASE PUENTE: ENVÍA LA REALIDAD DE MUJOCO A MOVEIT
-# =======================================================================
-class ROS2StateBridge(Node):
+from simulator.config import DOMAIN_ID, initialize_dds
+
+ARM_JOINTS = range(15, 29)
+ARM_WEIGHT_INDEX = 29
+ARM_TIMEOUT = 0.2
+ARM_RELEASE_TIME = 0.5
+VX_RANGE = (-0.4, 0.6)
+VY_RANGE = (-0.3, 0.3)
+YAW_RANGE = (-0.6, 0.6)
+TWIST_TIMEOUT = 0.5
+VELOCITY_TIME_CONSTANT = 0.2
+
+
+class BaseVelocity:
     def __init__(self):
-        super().__init__('sim_state_bridge')
+        self.lock = threading.Lock()
+        self.target = np.zeros(3)
+        self.filtered = np.zeros(3)
+        self.twist_received_at = None
+
+    def set_twist(self, msg):
+        with self.lock:
+            self.target[:] = (
+                np.clip(msg.linear.x, *VX_RANGE),
+                np.clip(msg.linear.y, *VY_RANGE),
+                np.clip(msg.angular.z, *YAW_RANGE),
+            )
+            self.twist_received_at = time.monotonic()
+
+    def set_key(self, key):
+        keyboard_commands = {
+            'w': (0, VX_RANGE[1]), 's': (0, VX_RANGE[0]),
+            'a': (1, VY_RANGE[1]), 'd': (1, VY_RANGE[0]),
+            'q': (2, YAW_RANGE[1]), 'e': (2, YAW_RANGE[0]),
+        }
+        with self.lock:
+            if key == 'stop':
+                self.target.fill(0)
+            elif key in keyboard_commands:
+                if self.twist_received_at is not None and time.monotonic() - self.twist_received_at > TWIST_TIMEOUT:
+                    self.target.fill(0)
+                axis, value = keyboard_commands[key]
+                self.target[axis] = value
+            else:
+                return
+            self.twist_received_at = None
+
+    def step(self, now, dt):
+        with self.lock:
+            if self.twist_received_at is not None and now - self.twist_received_at > TWIST_TIMEOUT:
+                self.target.fill(0)
+                self.twist_received_at = None
+            self.filtered += (1 - math.exp(-dt / VELOCITY_TIME_CONSTANT)) * (self.target - self.filtered)
+            return dict(zip(('vx', 'vy', 'yaw'), self.filtered))
+
+    def reset(self):
+        with self.lock:
+            self.target.fill(0)
+            self.filtered.fill(0)
+            self.twist_received_at = None
+
+
+class PolicyNode(Node):
+    def __init__(self, base_velocity, cmd_vel_topic, publish_joint_states):
+        super().__init__('g1_sim_policy')
+        topic = self.declare_parameter('cmd_vel_topic', cmd_vel_topic).value
+        self.subscription = self.create_subscription(Twist, topic, base_velocity.set_twist, 10)
+        self.pub = None
+        if not publish_joint_states:
+            return
         self.pub = self.create_publisher(JointState, '/joint_states', 10)
         # Nombres exactos del URDF de Unitree G1
         self.names = [
@@ -48,15 +100,14 @@ class ROS2StateBridge(Node):
         ]
 
     def publish_state(self, q_list):
+        if self.pub is None:
+            return
         msg = JointState()
         msg.header.stamp = self.get_clock().now().to_msg()
         msg.name = self.names
         msg.position = [float(x) for x in q_list]
         self.pub.publish(msg)
 
-# =======================================================================
-# CLASE LOCOMOCIÓN: INFERENCIA DEL MODELO ONNX
-# =======================================================================
 class HolosomaLocomotion:
     def __init__(self, model_path):
         self.session = ort.InferenceSession(model_path)
@@ -107,25 +158,21 @@ class HolosomaLocomotion:
         self.last_action = action
         return self.default_angles + (action * 0.25)
 
-# --- GLOBALES ---
+
 low_state = None
+latest_arm_command = (None, 0.0)
 external_arm_targets = {}
-comandos = {'vx': 0.0, 'vy': 0.0, 'yaw': 0.0}
-background_processes = []
 
-def cleanup_processes():
-    print("\n[INFO] Cerrando servicios en segundo plano...")
-    for p in background_processes:
-        try: p.terminate()
-        except: pass
-    try: rclpy.shutdown()
-    except: pass
 
-atexit.register(cleanup_processes)
-
-def state_callback(msg: LowState_):
+def state_callback(msg):
     global low_state
     low_state = msg
+
+
+def arm_callback(msg):
+    global latest_arm_command
+    latest_arm_command = (msg, time.monotonic())
+
 
 def quaternion_to_gravity(q):
     w, x, y, z = q[0], q[1], q[2], q[3]
@@ -134,28 +181,22 @@ def quaternion_to_gravity(q):
     gz = -(1 - 2 * (x*x + y*y))
     return [gx, gy, gz]
 
-def locomotion_listener():
-    global comandos
-    server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    server.bind(('0.0.0.0', 6000))
-    server.listen(5)
-    while True:
-        conn, _ = server.accept()
-        try:
-            data = conn.recv(1024).decode('utf-8')
-            if not data: continue
-            if data == 'w': comandos['vx'] = 0.6
-            elif data == 's': comandos['vx'] = -0.4
-            elif data == 'a': comandos['vy'] = 0.3
-            elif data == 'd': comandos['vy'] = -0.3
-            elif data == 'q': comandos['yaw'] = 0.6
-            elif data == 'e': comandos['yaw'] = -0.6
-            elif data == 'stop':
-                 comandos['vx'], comandos['vy'], comandos['yaw'] = 0.0, 0.0, 0.0
-            conn.sendall(b"OK")
-        except: pass
-        finally: conn.close()
+def locomotion_listener(base_velocity):
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as server:
+        server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        server.bind(('0.0.0.0', 6000))
+        server.listen(5)
+        while True:
+            conn, _ = server.accept()
+            with conn:
+                try:
+                    data = conn.recv(1024).decode('utf-8')
+                    if data:
+                        base_velocity.set_key(data)
+                        conn.sendall(b"OK")
+                except (OSError, UnicodeError):
+                    continue
+
 
 def external_arm_listener():
     global external_arm_targets
@@ -166,136 +207,133 @@ def external_arm_listener():
         try:
             data, _ = sock.recvfrom(1024)
             incoming_targets = json.loads(data.decode('utf-8'))
-            external_arm_targets = {int(k): float(v) for k, v in incoming_targets.items()}
-        except: continue
+            external_arm_targets = {
+                i: float(incoming_targets[str(i)]) for i in ARM_JOINTS if str(i) in incoming_targets
+            }
+        except (OSError, ValueError, TypeError):
+            continue
 
-def launch_background_services(script_dir):
-    print("[INFO] Levantando ecosistema MoveIt y ROS 2...")
-    
-    ws_dir = os.path.dirname(script_dir)         
-    camera_dir = os.path.join(ws_dir, "camera")  
 
-    setup_cmd = "source /opt/ros/humble/setup.bash && source ~/robot_ws/install/setup.bash && "
-    
-    # 1. Perception Bridge 
-    p_bridge = subprocess.Popen(setup_cmd + "python3 simulator/perception_bridge.py", shell=True, executable='/bin/bash', cwd=script_dir)
-    background_processes.append(p_bridge)
-    
-    # 2. Núcleo MoveIt (Headless)
-    #p_moveit = subprocess.Popen(setup_cmd + "ros2 launch g1_moveit_config demo.launch.py use_rviz:=false", shell=True, executable='/bin/bash', cwd=script_dir)
-    #background_processes.append(p_moveit)
+def main():
+    parser = argparse.ArgumentParser(description="Run the G1 FastSAC locomotion policy.")
+    parser.add_argument('--cmd-vel-topic', default='/g1/cmd_vel')
+    parser.add_argument('--legacy-udp-arms', action='store_true')
+    parser.add_argument('--publish-joint-states', action='store_true')
+    parser.add_argument('--perception-bridge', action='store_true')
+    parser.add_argument('--policy-only', action='store_true', help="Connect to an already running simulator.")
+    parser.add_argument('--headless', action='store_true', help="Start MuJoCo without a viewer.")
+    args = parser.parse_args(rclpy.utilities.remove_ros_args(sys.argv)[1:])
 
-    # 3. Servidor de Emociones (Cinemática Inversa)
-    #p_emotions = subprocess.Popen(["python3", "emotions_g1_mujoco.py"], cwd=camera_dir)
-    #background_processes.append(p_emotions)
-
-    print("[INFO] Servicios ROS 2 y Servidor de Emociones lanzados.")
-    time.sleep(0.1)
-
-# =======================================================================
-# EJECUCIÓN PRINCIPAL
-# =======================================================================
-if __name__ == "__main__":
     script_dir = os.path.dirname(os.path.abspath(__file__))
-    sim_path = os.path.join(script_dir, "simulator")
-    model_path = os.path.join(script_dir, "fastsac_g1_29dof.onnx")
-    
+    sim_dir = os.path.join(script_dir, 'simulator')
+    model_path = os.path.join(script_dir, 'fastsac_g1_29dof.onnx')
+    if not args.policy_only:
+        sim_cmd = [sys.executable, 'unitree_mujoco.py']
+        if args.headless:
+            sim_cmd.append('--headless')
+        sim_process = subprocess.Popen(sim_cmd, cwd=sim_dir)
+        atexit.register(sim_process.terminate)
+        time.sleep(1.0)
+
+    os.environ.setdefault('ROS_DOMAIN_ID', str(DOMAIN_ID))
+    initialize_dds()
     rclpy.init()
-    bridge_node = ROS2StateBridge()
-    threading.Thread(target=lambda: rclpy.spin(bridge_node), daemon=True).start()
+    atexit.register(rclpy.try_shutdown)
+    base_velocity = BaseVelocity()
+    node = PolicyNode(base_velocity, args.cmd_vel_topic, args.publish_joint_states)
+    threading.Thread(target=rclpy.spin, args=(node,), daemon=True).start()
 
-    print(f"[INFO] Lanzando el simulador MuJoCo...")
-    sim_proc = subprocess.Popen(["python3", "unitree_mujoco.py"], cwd=sim_path)
-    background_processes.append(sim_proc)
-    time.sleep(1.0)
+    if args.perception_bridge:
+        process = subprocess.Popen([sys.executable, 'perception_bridge.py'], cwd=sim_dir)
+        atexit.register(process.terminate)
 
-    launch_background_services(script_dir)
+    threading.Thread(target=locomotion_listener, args=(base_velocity,), daemon=True).start()
+    if args.legacy_udp_arms:
+        threading.Thread(target=external_arm_listener, daemon=True).start()
 
-    threading.Thread(target=locomotion_listener, daemon=True).start()
-    threading.Thread(target=external_arm_listener, daemon=True).start()
-
-    ChannelFactoryInitialize(1, "lo") 
-    sub = ChannelSubscriber("rt/lowstate", LowState_)
-    sub.Init(state_callback, 10)
+    state_sub = ChannelSubscriber("rt/lowstate", LowState_)
+    state_sub.Init(state_callback, 10)
+    arm_sub = ChannelSubscriber("rt/arm_sdk", LowCmd_)
+    arm_sub.Init(arm_callback, 10)
     pub = ChannelPublisher("rt/lowcmd", LowCmd_)
     pub.Init()
 
     controller = HolosomaLocomotion(model_path=model_path)
-    
+    dt = 1.0 / controller.control_freq
     kp = [40.18, 99.10, 40.18, 99.10, 28.50, 28.50]*2 + [40.18, 28.50, 28.50] + [14.25, 14.25, 14.25, 14.25, 16.78, 16.78, 16.78]*2
     kd = [2.56, 6.31, 2.56, 6.31, 1.81, 1.81]*2 + [2.56, 1.81, 1.81] + [0.91, 0.91, 0.91, 0.91, 1.07, 1.07, 1.07]*2
 
     print("[INFO] Esperando conexión con la simulación...")
     while low_state is None:
         time.sleep(0.1)
-    
+
     print("[INFO] ¡Control activo!")
-    
+    arm_weight = 0.0
     smoothed_arm_targets = {}
+    while True:
+        t_start = time.monotonic()
+        state = low_state
+        q_actual = [state.motor_state[i].q for i in range(29)]
+        observation = {
+            'gyro': state.imu_state.gyroscope,
+            'gravity': quaternion_to_gravity(state.imu_state.quaternion),
+            'joint_pos': q_actual,
+            'joint_vel': [state.motor_state[i].dq for i in range(29)],
+        }
+        node.publish_state(q_actual)
 
+        arm_msg, arm_received_at = latest_arm_command
+        if arm_msg is not None and t_start - arm_received_at <= ARM_TIMEOUT:
+            arm_weight = float(np.clip(arm_msg.motor_cmd[ARM_WEIGHT_INDEX].q, 0, 1))
+        else:
+            arm_weight = max(0.0, arm_weight - dt / ARM_RELEASE_TIME)
+
+        if observation['gravity'][2] > -0.5:
+            print("Caída detectada. Reseteando...")
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as reset_socket:
+                reset_socket.sendto(b"reset", ("127.0.0.1", 6005))
+            base_velocity.reset()
+            time.sleep(0.1)
+            controller.phase = np.array([0.0, math.pi], dtype=np.float32)
+            continue
+
+        udp_targets = external_arm_targets
+        masked_joints = ARM_JOINTS if arm_weight > 0 else udp_targets
+        targets = controller.get_target_positions(observation, base_velocity.step(t_start, dt), masked_joints)
+
+        cmd_msg = unitree_hg_msg_dds__LowCmd_()
+        for i in range(29):
+            motor = cmd_msg.motor_cmd[i]
+            motor.mode = 1
+            motor.q = targets[i]
+            motor.dq = 0.0
+            motor.kp = kp[i]
+            motor.kd = kd[i]
+            motor.tau = 0.0
+
+            if i in ARM_JOINTS and arm_weight > 0:
+                arm = arm_msg.motor_cmd[i]
+                w = arm_weight
+                motor.q = w * arm.q + (1 - w) * targets[i]
+                motor.dq = w * arm.dq
+                motor.kp = w * arm.kp + (1 - w) * kp[i] if arm.kp != 0 else kp[i]
+                motor.kd = w * arm.kd + (1 - w) * kd[i] if arm.kp != 0 else kd[i]
+                motor.tau = w * arm.tau
+                smoothed_arm_targets.pop(i, None)
+            elif i in udp_targets:
+                previous = smoothed_arm_targets.get(i, q_actual[i])
+                motor.q = smoothed_arm_targets[i] = 0.2 * previous + 0.8 * udp_targets[i]
+            elif i in smoothed_arm_targets:
+                motor.q = smoothed_arm_targets[i] = 0.95 * smoothed_arm_targets[i] + 0.05 * targets[i]
+                if abs(motor.q - targets[i]) < 0.05:
+                    del smoothed_arm_targets[i]
+
+        pub.Write(cmd_msg)
+        time.sleep(max(0.0, dt - (time.monotonic() - t_start)))
+
+
+if __name__ == "__main__":
     try:
-        while True:
-            t_start = time.time()
-            cmd_msg = unitree_hg_msg_dds__LowCmd_() 
-            
-            q_actual = [low_state.motor_state[i].q for i in range(29)]
-            estado = {
-                'gyro': low_state.imu_state.gyroscope,
-                'gravity': quaternion_to_gravity(low_state.imu_state.quaternion),
-                'joint_pos': q_actual,
-                'joint_vel': [low_state.motor_state[i].dq for i in range(29)]
-            }
-
-            bridge_node.publish_state(q_actual)
-
-            if estado['gravity'][2] > -0.5:
-                print("🚨 Caída detectada. Reseteando...")
-                try:
-                    sock_reset = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-                    sock_reset.sendto(b"reset", ("127.0.0.1", 6005))
-                    sock_reset.close()
-                except: pass
-                comandos['vx'] = 0.0; comandos['vy'] = 0.0; comandos['yaw'] = 0.0
-                time.sleep(0.1)
-                controller.phase = np.array([0.0, math.pi], dtype=np.float32)
-                continue
-            
-            targets = controller.get_target_positions(estado, comandos, external_arm_targets)
-            
-            for i in range(29):
-                cmd_msg.motor_cmd[i].mode = 1
-                cmd_msg.motor_cmd[i].dq = 0.0
-                cmd_msg.motor_cmd[i].kp = kp[i]
-                cmd_msg.motor_cmd[i].kd = kd[i]
-                cmd_msg.motor_cmd[i].tau = 0.0
-                
-                if i in external_arm_targets:
-                    if i not in smoothed_arm_targets:
-                        # Iniciar desde donde esté el brazo físicamente
-                        smoothed_arm_targets[i] = q_actual[i]
-                        
-                    # ── ARREGLO 1 (EFECTO MUELLE ELIMINADO) ──
-                    # MoveIt y Emotions YA hacen la interpolación suave.
-                    # Aquí solo pasamos un mini-filtro (0.2) para el ruido UDP.
-                    smoothed_arm_targets[i] = (0.2 * smoothed_arm_targets[i]) + (0.8 * external_arm_targets[i])
-                    cmd_msg.motor_cmd[i].q = smoothed_arm_targets[i]
-                else:
-                    if i in smoothed_arm_targets:
-                        # ── ARREGLO 2 (LATIGAZO AL SOLTAR EL BRAZO ELIMINADO) ──
-                        # En lugar de borrar de golpe y saltar a la pose natural, 
-                        # regresa progresivamente (0.95 de inercia) a la postura de la IA.
-                        smoothed_arm_targets[i] = (0.95 * smoothed_arm_targets[i]) + (0.05 * targets[i])
-                        cmd_msg.motor_cmd[i].q = smoothed_arm_targets[i]
-                        
-                        # Si ya casi ha llegado (margen de 0.05 rads), lo soltamos del todo
-                        if abs(smoothed_arm_targets[i] - targets[i]) < 0.05:
-                            del smoothed_arm_targets[i]
-                    else:
-                        cmd_msg.motor_cmd[i].q = targets[i]
-            
-            pub.Write(cmd_msg)
-            
-            time.sleep(max(0.0, (1.0 / 50.0) - (time.time() - t_start)))
-            
+        main()
     except KeyboardInterrupt:
         print("\n[INFO] Apagando...")

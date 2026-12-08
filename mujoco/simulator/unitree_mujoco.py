@@ -1,3 +1,5 @@
+import argparse
+import os
 import zmq
 import cv2
 import time
@@ -6,28 +8,35 @@ import mujoco.viewer
 from threading import Thread
 import threading
 
-from unitree_sdk2py.core.channel import ChannelFactoryInitialize
 from unitree_sdk2py_bridge import UnitreeSdk2Bridge, ElasticBand
 
 import config
 
 
+parser = argparse.ArgumentParser(description="Run the G1 MuJoCo simulator.")
+parser.add_argument("--headless", action="store_true", help="Disable the viewer and camera streams.")
+args = parser.parse_args()
 locker = threading.Lock()
+running = threading.Event()
+running.set()
 
-mj_model = mujoco.MjModel.from_xml_path(config.ROBOT_SCENE)
+scene_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), config.ROBOT_SCENE)
+mj_model = mujoco.MjModel.from_xml_path(scene_path)
 mj_data = mujoco.MjData(mj_model)
 
 
+viewer = None
 if config.ENABLE_ELASTIC_BAND:
     elastic_band = ElasticBand()
     if config.ROBOT == "h1" or config.ROBOT == "g1":
         band_attached_link = mj_model.body("torso_link").id
     else:
         band_attached_link = mj_model.body("base_link").id
-    viewer = mujoco.viewer.launch_passive(
-        mj_model, mj_data, key_callback=elastic_band.MujuocoKeyCallback
-    )
-else:
+    if not args.headless:
+        viewer = mujoco.viewer.launch_passive(
+            mj_model, mj_data, key_callback=elastic_band.MujuocoKeyCallback
+        )
+elif not args.headless:
     viewer = mujoco.viewer.launch_passive(mj_model, mj_data)
 
 mj_model.opt.timestep = config.SIMULATE_DT
@@ -44,7 +53,7 @@ def ResetServerThread():
     sock.settimeout(0.5)
     print("[INFO] Servidor de Teletransporte activo en puerto 6005")
     
-    while viewer.is_running():
+    while running.is_set() and (viewer is None or viewer.is_running()):
         try:
             data, _ = sock.recvfrom(1024)
             if data == b"reset":
@@ -75,7 +84,7 @@ def ResetServerThread():
 def SimulationThread():
     global mj_data, mj_model
 
-    ChannelFactoryInitialize(config.DOMAIN_ID, config.INTERFACE)
+    config.initialize_dds()
     unitree = UnitreeSdk2Bridge(mj_model, mj_data)
 
     if config.USE_JOYSTICK:
@@ -83,7 +92,7 @@ def SimulationThread():
     if config.PRINT_SCENE_INFORMATION:
         unitree.PrintSceneInformation()
 
-    while viewer.is_running():
+    while running.is_set() and (viewer is None or viewer.is_running()):
         step_start = time.perf_counter()
 
         locker.acquire()
@@ -105,7 +114,7 @@ def SimulationThread():
 
 
 def PhysicsViewerThread():
-    while viewer.is_running():
+    while running.is_set() and (viewer is None or viewer.is_running()):
         locker.acquire()
         viewer.sync()
         locker.release()
@@ -128,7 +137,7 @@ def VisionServerThread():
     
     print("[INFO] Servidor RGB en 5555 | Servidor LÁSER en 5556")
     
-    while viewer.is_running():
+    while running.is_set() and (viewer is None or viewer.is_running()):
         try:
             with locker:
                 renderer_rgb.update_scene(mj_data, camera="realsense")
@@ -149,15 +158,14 @@ def VisionServerThread():
         
         time.sleep(1.0 / 30.0)
 if __name__ == "__main__":
-    viewer_thread = Thread(target=PhysicsViewerThread)
-    sim_thread = Thread(target=SimulationThread)
-    vision_thread = Thread(target=VisionServerThread)
-    vision_thread.daemon = True
-    
-    reset_thread = Thread(target=ResetServerThread)
-    reset_thread.daemon = True
+    if viewer is not None:
+        Thread(target=PhysicsViewerThread, daemon=True).start()
+        Thread(target=VisionServerThread, daemon=True).start()
+    Thread(target=ResetServerThread, daemon=True).start()
 
-    viewer_thread.start()
-    sim_thread.start()
-    vision_thread.start()
-    reset_thread.start()
+    try:
+        SimulationThread()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        running.clear()

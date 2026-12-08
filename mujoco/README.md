@@ -1,85 +1,42 @@
-# Unitree G1 Humanoid - MuJoCo Simulation Environment
+# Unitree G1 MuJoCo simulation
 
-## Overview
-This directory provides a complete, isolated simulation environment for the Unitree G1 humanoid robot. It bridges the **MuJoCo physics engine** with the **Unitree SDK2**, allowing you to test locomotion, manipulation, and computer vision pipelines safely before deploying them to the physical hardware.
+The FastSAC policy runs at 50 Hz and controls the legs and waist to balance and walk. It also supplies the default arm motion. The simulator publishes Unitree state on `/lowstate`.
 
-The simulation includes a pre-trained Reinforcement Learning (RL) model (`fastsac_g1_29dof.onnx`) that actively stabilizes the robot and handles lower-body locomotion (walking, squatting, standing).
+![MuJoCo simulation with FastSAC](../assets/robot_mujoco.png)
 
-![Mujoco Simulation with fastsac](../assets/robot_mujoco.png)
+## Setup and launch
 
-## Prerequisites
-
-Before running the simulation, ensure you have installed the necessary Python packages:
+With ROS 2 Humble sourced, install the Python dependencies using the Python 3.10 environment that runs ROS. Run the editable SDK install from the repository root.
 
 ```bash
-# Core simulation, AI inference, and vision tools
-pip install mujoco onnxruntime pyzmq opencv-python numpy
+python3 -m pip install mujoco onnxruntime pyzmq opencv-python numpy pygame cyclonedds==0.10.2
+python3 -m pip install -e src/unitree_sdk2_python
 ```
 
-Note: You must also have the unitree_sdk2py library correctly installed and sourced in your Python environment.
-
-## Important: Network & DDS Configuration
-To prevent the simulated robot's data from interfering with the physical robot on the same network, this simulation is strictly configured to use the local loopback interface (127.0.0.1) and DDS Domain 1.
-
-- Do not change this to Domain 0 unless you are entirely disconnected from the physical robot's network.
-
-- The proportional gains (Kp) for the hip roll actuators have been specifically tuned in this environment to properly support the torso's weight in MuJoCo.
-
-## Step-by-Step Execution Guide
-To get the full simulated experience, you will need to open multiple terminals.
-
-1. **Launch the Core Simulation**
-This script initializes the MuJoCo physics, starts the Unitree SDK2 bridge, and loads the ONNX RL policy to keep the robot balanced.
+The Unitree message packages require `ros-humble-rosidl-generator-dds-idl`, and the DDS configuration below uses `ros-humble-rmw-cyclonedds-cpp`. From the colcon workspace root, build and source the four packages.
 
 ```bash
-python3 run_sim_ai_g1.py
+colcon build --packages-select unitree_api unitree_go unitree_hg g1_sim --parallel-workers 2
+source install/setup.bash
 ```
 
-Leave this running in the background. The robot should spawn and stand up.
-
-2. **View the Robot's Camera (Optional)**
-The simulation bridge includes a VisionServerThread that broadcasts the robot's chest-mounted RealSense camera perspective via ZeroMQ. To view it, open a new terminal and run:
+Use the same DDS domain and network interface for the simulator and its ROS clients. The simulator defaults to `ROS_DOMAIN_ID=1` and `G1_DDS_INTERFACE=lo`. For ROS clients, configure Cyclone DDS to use that interface as well. Set these exports in each terminal, including terminals running controllers and the ROS CLI.
 
 ```bash
-python3 vision.py
+export ROS_DOMAIN_ID=1
+export G1_DDS_INTERFACE=lo
+export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+export CYCLONEDDS_URI="<CycloneDDS><Domain><General><Interfaces><NetworkInterface name=\"${G1_DDS_INTERFACE}\"/></Interfaces></General></Domain></CycloneDDS>"
+ros2 launch g1_sim g1_sim.launch.py
 ```
 
-![Vision](../assets/sim_vision.png)
+Launch arguments are `cmd_vel_topic` (default `/g1/cmd_vel`), `legacy_udp_arms`, `publish_joint_states`, `perception_bridge`, and `headless`. All boolean arguments default to `false`. Let the ros2_control joint state broadcaster publish `/joint_states` when using ros2_control. Headless mode runs the physics and DDS bridge without the viewer or camera streams. With the viewer running, `perception_bridge:=true` publishes `/camera/depth/color/points` from the simulated camera, and `python3 mujoco/vision.py` displays the RGB stream.
 
-3. **Teleoperation (Walking)**
-To move the robot around the virtual environment using your keyboard (WASD + QE), use the generic camera client located in the camera workspace. Open a new terminal:
+To start MuJoCo and the policy directly from the repository root, run `python3 mujoco/run_sim_ai_g1.py`. The script accepts the corresponding CLI options, such as `--headless` and `--cmd-vel-topic /cmd_vel`. The policy node also declares the ROS parameter `cmd_vel_topic` for startup configuration.
 
-```bash
-cd ../camera
-python3 g1_client_mujoco.py
-```
+## Arm and base commands
 
-4. Arm Manipulation & Emotions
-The RL policy controls the legs and waist, but the arms are left free for your commands. You can run the Inverse Kinematics scripts to interact with the simulated environment:
-
-```bash
-cd ../manipulation
-# Run the interactive IK solver for MuJoCo
-python3 inverse_kinematics_mujoco.py
-```
-```bash
-# OR run the procedural emotion animations
-python3 emotions_g1_mujoco.py
-```
-
-## Directory Structure
-- run_sim_ai_g1.py: Master launcher for physics and the AI locomotion policy.
-
-- fastsac_g1_29dof.onnx: Pre-trained neural network weights for 29-DOF G1 locomotion.
-
-- vision.py: ZMQ subscriber client to display the simulated RealSense feed.
-
-- simulator/: Contains the core bridge components.
-
-	- unitree_mujoco.py: The main bridge translating MuJoCo physics into Unitree SDK2 structures.
-
-	- config.py: Hardcoded configuration for 127.0.0.1 and Domain 1.
-
-	- scene.xml / g1_29dof.xml: The MuJoCo XML files defining the environment, lighting, collision geometries, and robot joints.
-
-	- meshes/: Visual and collision STL files for the robot.
+- Publish `unitree_hg/msg/LowCmd` to `/arm_sdk` (DDS `rt/arm_sdk`). Put the blend weight in `motor_cmd[29].q` and the arm commands in joints 15–28. Weight 0 gives the policy full control and weight 1 gives the SDK full control of the arms. The policy always controls joints 0–14. Refresh the command faster than the 0.2 s timeout. After the timeout, the weight ramps down at two units per second.
+- Publish `geometry_msgs/msg/Twist` to `/g1/cmd_vel`. The policy uses pelvis-frame `linear.x`, `linear.y`, and `angular.z`. These are clipped to [−0.4, 0.6] m/s, [−0.3, 0.3] m/s, and [−0.6, 0.6] rad/s, respectively. A first-order filter smooths the command, and the target returns to zero 0.5 s after the last Twist.
+- TCP port 6000 still accepts `w`, `a`, `s`, `d`, `q`, `e`, and `stop` from the keyboard client in `camera/g1_client_mujoco.py`. The latest input source sets the velocity target. Keyboard commands persist until another input or a reset.
+- Existing IK and emotion scripts can send arm targets to UDP port 9876 with `legacy_udp_arms:=true`. A positive arm SDK weight takes priority over UDP.

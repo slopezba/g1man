@@ -1,7 +1,9 @@
+import os
+
 ROBOT = "g1" # Robot name, "go2", "b2", "b2w", "h1", "go2w", "g1" 
 ROBOT_SCENE = "scene.xml" # Robot scene
-DOMAIN_ID = 1 # Domain id
-INTERFACE = "lo" # Interface 
+DOMAIN_ID = int(os.environ.get("ROS_DOMAIN_ID", "1"))
+INTERFACE = os.environ.get("G1_DDS_INTERFACE", "lo")
 
 USE_JOYSTICK = 0 # Simulate Unitree WirelessController using a gamepad
 JOYSTICK_TYPE = "xbox" # support "xbox" and "switch" gamepad layout
@@ -12,3 +14,9 @@ ENABLE_ELASTIC_BAND = False # Virtual spring band, used for lifting h1
 
 SIMULATE_DT = 0.005  # Need to be larger than the runtime of viewer.sync()
 VIEWER_DT = 0.02  # 50 fps for viewer
+
+
+def initialize_dds():
+    from unitree_sdk2py.core.channel import ChannelFactoryInitialize
+
+    ChannelFactoryInitialize(DOMAIN_ID, INTERFACE)

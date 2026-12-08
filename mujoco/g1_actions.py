@@ -1,6 +1,7 @@
 import time
 import threading
-from unitree_sdk2py.core.channel import ChannelPublisher, ChannelFactoryInitialize
+from unitree_sdk2py.core.channel import ChannelPublisher
+from simulator.config import initialize_dds
 from unitree_sdk2py.idl.default import unitree_hg_msg_dds__LowCmd_
 from unitree_sdk2py.idl.unitree_hg.msg.dds_ import LowCmd_
 
@@ -74,7 +75,7 @@ def action_1_handshake():
     move_to(REST_POS, 2.0)
 
 def main():
-    ChannelFactoryInitialize(1, "lo")
+    initialize_dds()
     pub = ChannelPublisher("rt/lowcmd", LowCmd_)
     pub.Init()
     init_robot()
