@@ -1,3 +1,4 @@
+import os
 import time
 from typing import Any, Callable
 import threading
@@ -210,7 +211,7 @@ class ChannelFactory(Singleton):
             config = None
             # choose config
             if networkInterface is None:
-                config = ChannelConfigAutoDetermine
+                config = os.environ.get("CYCLONEDDS_URI") or ChannelConfigAutoDetermine
             else:
                 config = ChannelConfigHasInterface.replace('$__IF_NAME__$', networkInterface)
 

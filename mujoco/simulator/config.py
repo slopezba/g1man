@@ -3,7 +3,7 @@ import os
 ROBOT = "g1" # Robot name, "go2", "b2", "b2w", "h1", "go2w", "g1" 
 ROBOT_SCENE = "scene.xml" # Robot scene
 DOMAIN_ID = int(os.environ.get("ROS_DOMAIN_ID", "1"))
-INTERFACE = os.environ.get("G1_DDS_INTERFACE", "lo")
+INTERFACE = os.environ.get("G1_DDS_INTERFACE")
 
 USE_JOYSTICK = 0 # Simulate Unitree WirelessController using a gamepad
 JOYSTICK_TYPE = "xbox" # support "xbox" and "switch" gamepad layout
@@ -19,4 +19,7 @@ VIEWER_DT = 0.02  # 50 fps for viewer
 def initialize_dds():
     from unitree_sdk2py.core.channel import ChannelFactoryInitialize
 
-    ChannelFactoryInitialize(DOMAIN_ID, INTERFACE)
+    if INTERFACE:
+        ChannelFactoryInitialize(DOMAIN_ID, INTERFACE)
+    else:
+        ChannelFactoryInitialize(DOMAIN_ID)

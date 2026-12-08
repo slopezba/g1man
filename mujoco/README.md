@@ -20,15 +20,15 @@ colcon build --packages-select unitree_api unitree_go unitree_hg g1_sim --parall
 source install/setup.bash
 ```
 
-Use the same DDS domain and network interface for the simulator and its ROS clients. The simulator defaults to `ROS_DOMAIN_ID=1` and `G1_DDS_INTERFACE=lo`. For ROS clients, configure Cyclone DDS to use that interface as well. Set these exports in each terminal, including terminals running controllers and the ROS CLI.
+Use the same DDS domain and network interface for the simulator and its ROS clients. The simulator defaults to `ROS_DOMAIN_ID=1`. With `G1_DDS_INTERFACE` unset or empty, the SDK uses `CYCLONEDDS_URI` when provided and otherwise lets Cyclone DDS select an interface automatically. Set these exports in each terminal, including terminals running controllers and the ROS CLI.
 
 ```bash
 export ROS_DOMAIN_ID=1
-export G1_DDS_INTERFACE=lo
 export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
-export CYCLONEDDS_URI="<CycloneDDS><Domain><General><Interfaces><NetworkInterface name=\"${G1_DDS_INTERFACE}\"/></Interfaces></General></Domain></CycloneDDS>"
 ros2 launch g1_sim g1_sim.launch.py
 ```
+
+To pin the SDK to an interface, set `G1_DDS_INTERFACE` to an explicit name such as `wlp49s0` or `lo`, and configure ROS clients to use the same interface via `CYCLONEDDS_URI`. Loopback can prevent multicast discovery. To share a custom Cyclone DDS configuration between the SDK and ROS, leave `G1_DDS_INTERFACE` unset or empty and set `CYCLONEDDS_URI` in both environments.
 
 Launch arguments are `cmd_vel_topic` (default `/g1/cmd_vel`), `legacy_udp_arms`, `publish_joint_states`, `perception_bridge`, and `headless`. All boolean arguments default to `false`. Let the ros2_control joint state broadcaster publish `/joint_states` when using ros2_control. Headless mode runs the physics and DDS bridge without the viewer or camera streams. With the viewer running, `perception_bridge:=true` publishes `/camera/depth/color/points` from the simulated camera, and `python3 mujoco/vision.py` displays the RGB stream.
 

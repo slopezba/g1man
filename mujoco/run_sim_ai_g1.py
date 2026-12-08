@@ -1,19 +1,22 @@
 import argparse
-import atexit
 import json
 import math
 import os
+import signal
 import socket
 import subprocess
 import sys
 import threading
 import time
+from contextlib import ExitStack
 
 import numpy as np
 import onnxruntime as ort
 import rclpy
 from geometry_msgs.msg import Twist
+from rclpy.executors import SingleThreadedExecutor
 from rclpy.node import Node
+from rclpy.signals import SignalHandlerOptions
 from sensor_msgs.msg import JointState
 from unitree_sdk2py.core.channel import ChannelPublisher, ChannelSubscriber
 from unitree_sdk2py.idl.default import unitree_hg_msg_dds__LowCmd_
@@ -181,14 +184,19 @@ def quaternion_to_gravity(q):
     gz = -(1 - 2 * (x*x + y*y))
     return [gx, gy, gz]
 
-def locomotion_listener(base_velocity):
+def locomotion_listener(base_velocity, should_stop):
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as server:
         server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         server.bind(('0.0.0.0', 6000))
         server.listen(5)
-        while True:
-            conn, _ = server.accept()
+        server.settimeout(0.1)
+        while not should_stop():
+            try:
+                conn, _ = server.accept()
+            except socket.timeout:
+                continue
             with conn:
+                conn.settimeout(0.1)
                 try:
                     data = conn.recv(1024).decode('utf-8')
                     if data:
@@ -198,20 +206,35 @@ def locomotion_listener(base_velocity):
                     continue
 
 
-def external_arm_listener():
+def external_arm_listener(should_stop):
     global external_arm_targets
-    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    sock.bind(('127.0.0.1', 9876))
-    sock.settimeout(0.5)
-    while True:
-        try:
-            data, _ = sock.recvfrom(1024)
-            incoming_targets = json.loads(data.decode('utf-8'))
-            external_arm_targets = {
-                i: float(incoming_targets[str(i)]) for i in ARM_JOINTS if str(i) in incoming_targets
-            }
-        except (OSError, ValueError, TypeError):
-            continue
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        sock.bind(('127.0.0.1', 9876))
+        sock.settimeout(0.1)
+        while not should_stop():
+            try:
+                data, _ = sock.recvfrom(1024)
+                incoming_targets = json.loads(data.decode('utf-8'))
+                external_arm_targets = {
+                    i: float(incoming_targets[str(i)]) for i in ARM_JOINTS if str(i) in incoming_targets
+                }
+            except (OSError, ValueError, TypeError):
+                continue
+
+
+def spin_ros(executor, should_stop):
+    while not should_stop():
+        executor.spin_once(timeout_sec=0.1)
+
+
+def stop_process(process):
+    process.terminate()
+    try:
+        process.wait(timeout=0.5)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait()
 
 
 def main():
@@ -224,6 +247,26 @@ def main():
     parser.add_argument('--headless', action='store_true', help="Start MuJoCo without a viewer.")
     args = parser.parse_args(rclpy.utilities.remove_ros_args(sys.argv)[1:])
 
+    stopping = False
+
+    def request_stop(signum, frame):
+        nonlocal stopping
+        stopping = True
+
+    def should_stop():
+        return stopping
+
+    signal.signal(signal.SIGINT, request_stop)
+    signal.signal(signal.SIGTERM, request_stop)
+
+    with ExitStack() as cleanup:
+        try:
+            run_policy(args, should_stop, cleanup)
+        finally:
+            stopping = True
+
+
+def run_policy(args, should_stop, cleanup):
     script_dir = os.path.dirname(os.path.abspath(__file__))
     sim_dir = os.path.join(script_dir, 'simulator')
     model_path = os.path.join(script_dir, 'fastsac_g1_29dof.onnx')
@@ -232,24 +275,36 @@ def main():
         if args.headless:
             sim_cmd.append('--headless')
         sim_process = subprocess.Popen(sim_cmd, cwd=sim_dir)
-        atexit.register(sim_process.terminate)
+        cleanup.callback(stop_process, sim_process)
         time.sleep(1.0)
+        if should_stop():
+            return
 
     os.environ.setdefault('ROS_DOMAIN_ID', str(DOMAIN_ID))
     initialize_dds()
-    rclpy.init()
-    atexit.register(rclpy.try_shutdown)
+    rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
+    cleanup.callback(rclpy.try_shutdown)
     base_velocity = BaseVelocity()
     node = PolicyNode(base_velocity, args.cmd_vel_topic, args.publish_joint_states)
-    threading.Thread(target=rclpy.spin, args=(node,), daemon=True).start()
+    cleanup.callback(node.destroy_node)
+    executor = SingleThreadedExecutor()
+    cleanup.callback(executor.shutdown)
+    executor.add_node(node)
+    ros_thread = threading.Thread(target=spin_ros, args=(executor, should_stop), daemon=True)
+    ros_thread.start()
+    cleanup.callback(ros_thread.join)
 
     if args.perception_bridge:
         process = subprocess.Popen([sys.executable, 'perception_bridge.py'], cwd=sim_dir)
-        atexit.register(process.terminate)
+        cleanup.callback(stop_process, process)
 
-    threading.Thread(target=locomotion_listener, args=(base_velocity,), daemon=True).start()
+    keyboard_thread = threading.Thread(target=locomotion_listener, args=(base_velocity, should_stop), daemon=True)
+    keyboard_thread.start()
+    cleanup.callback(keyboard_thread.join)
     if args.legacy_udp_arms:
-        threading.Thread(target=external_arm_listener, daemon=True).start()
+        udp_thread = threading.Thread(target=external_arm_listener, args=(should_stop,), daemon=True)
+        udp_thread.start()
+        cleanup.callback(udp_thread.join)
 
     state_sub = ChannelSubscriber("rt/lowstate", LowState_)
     state_sub.Init(state_callback, 10)
@@ -264,13 +319,15 @@ def main():
     kd = [2.56, 6.31, 2.56, 6.31, 1.81, 1.81]*2 + [2.56, 1.81, 1.81] + [0.91, 0.91, 0.91, 0.91, 1.07, 1.07, 1.07]*2
 
     print("[INFO] Esperando conexión con la simulación...")
-    while low_state is None:
+    while low_state is None and not should_stop():
         time.sleep(0.1)
+    if should_stop():
+        return
 
     print("[INFO] ¡Control activo!")
     arm_weight = 0.0
     smoothed_arm_targets = {}
-    while True:
+    while not should_stop():
         t_start = time.monotonic()
         state = low_state
         q_actual = [state.motor_state[i].q for i in range(29)]
@@ -333,7 +390,4 @@ def main():
 
 
 if __name__ == "__main__":
-    try:
-        main()
-    except KeyboardInterrupt:
-        print("\n[INFO] Apagando...")
+    main()

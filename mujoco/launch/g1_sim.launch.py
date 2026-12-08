@@ -24,8 +24,9 @@ def start_simulation(context):
         if IfCondition(LaunchConfiguration(option)).evaluate(context):
             policy_cmd.append('--' + option.replace('_', '-'))
 
-    simulator = ExecuteProcess(cmd=sim_cmd, cwd=simulator_dir, output='screen')
-    policy = ExecuteProcess(cmd=policy_cmd, cwd=share_dir, output='screen')
+    process_env = {'PYTHONUNBUFFERED': '1'}
+    simulator = ExecuteProcess(cmd=sim_cmd, cwd=simulator_dir, output='screen', additional_env=process_env)
+    policy = ExecuteProcess(cmd=policy_cmd, cwd=share_dir, output='screen', additional_env=process_env)
     return [simulator, TimerAction(period=1.0, actions=[policy])]
 
 
