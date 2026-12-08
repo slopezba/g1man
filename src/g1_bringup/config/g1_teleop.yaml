@@ -1,0 +1,82 @@
+sura_teleop:
+  ros__parameters:
+    rate: 20.0
+    joy_topic: /joy
+    controller_switch_service: /controller_manager/switch_controller
+    controller_list_service: /controller_manager/list_controllers
+    arm_controller_switch_service: /controller_manager/switch_controller
+    arm_controller_list_service: /controller_manager/list_controllers
+    task_priority_controller:
+      name: task_priority_controller
+      task_topic_prefix: /task_priority/tasks
+      set_task_enabled_service: /task_priority_controller/set_task_enabled
+      parameters_service: /task_priority_controller/get_parameters
+      world_frame: world
+      command_frame: torso_link
+      task_ids: [left_pose, right_pose, base_pose]
+      stabilize_task_id: stabilize
+      nominal_task_ids: [left_nominal, right_nominal]
+      joint_states_topic: /joint_states
+      frame_ids: [left_rubber_hand, right_rubber_hand, torso_link]
+      joy_timeout: 0.5
+      feedforward_linear_gain: 0.2
+      feedforward_angular_gain: 0.2
+    body_force_controller:
+      name: ''
+      command_topic: /unused/body_force/command
+    body_velocity_controller:
+      name: ''
+      setpoint_topic: /unused/body_velocity/setpoint
+    position_hold_controller:
+      name: ''
+      feedforward_topic: /unused/position_hold/feedforward
+    stabilize_controller:
+      name: ''
+      feedforward_topic: /unused/stabilize/feedforward
+      enable_roll_pitch_service: /unused/stabilize/enable_roll_pitch
+      disable_roll_pitch_service: /unused/stabilize/disable_roll_pitch
+    depth_hold_controller:
+      name: ''
+      feedforward_topic: /unused/depth_hold/feedforward
+      enable_roll_pitch_service: /unused/depth_hold/enable_roll_pitch
+      disable_roll_pitch_service: /unused/depth_hold/disable_roll_pitch
+    arms:
+      right:
+        enabled: true
+        forward_velocity_controller:
+          name: ''
+        forward_position_controller:
+          name: ''
+        gripper_velocity_controller:
+          name: ''
+        gripper_position_controller:
+          name: ''
+        joint_trajectory_controller:
+          name: ''
+        cartesian_velocity_controller:
+          name: ''
+    buttons:
+      a: 0
+      b: 1
+      x: 2
+      lb: 4
+      rb: 5
+      y: 3
+      left_stick: 9
+      right_stick: 10
+    axes:
+      hat_horizontal: 6
+      hat_vertical: 7
+      surge: 1
+      sway: 0
+      yaw: 3
+      heave: 4
+      roll: 3
+      pitch: 4
+      lt: 2
+      rt: 5
+      alpha_axis_b: 3
+      alpha_axis_c: 4
+      alpha_axis_d: 0
+      alpha_axis_e: 1
+    deadzone: 0.05

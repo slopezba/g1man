@@ -37,5 +37,5 @@ install(FILES "${CMAKE_CURRENT_BINARY_DIR}/g1_controllers_humble.yaml"
   DESTINATION share/${PROJECT_NAME}/config)
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/g1_29dof.urdf" DESTINATION share/${PROJECT_NAME}/urdf)
 install(DIRECTORY urdf config launch DESTINATION share/${PROJECT_NAME})
-install(PROGRAMS static_navigator.py configure_tpik.py DESTINATION lib/${PROJECT_NAME})
+install(PROGRAMS static_navigator.py configure_tpik.py world_frame_publisher.py DESTINATION lib/${PROJECT_NAME})
 ament_package()

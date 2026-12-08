@@ -82,10 +82,46 @@ def launch_setup(context):
             output='screen',
         ),
         Node(package='g1_bringup', executable='static_navigator.py', output='screen'),
+        Node(
+            package='g1_bringup', executable='world_frame_publisher.py',
+            name='world_frame_publisher',
+            parameters=[{
+                'world_frame': 'world',
+                'root_frame': 'pelvis',
+                'anchor_frame': 'torso_link',
+                'rate': 50.0,
+            }],
+            condition=IfCondition(LaunchConfiguration('publish_world_tf')),
+            output='screen',
+        ),
         spawner('joint_state_broadcaster'),
         spawner('imu_sensor_broadcaster'),
         RegisterEventHandler(OnProcessExit(target_action=tpik_loader, on_exit=configure_tpik)),
         tpik_loader,
+        IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(PathJoinSubstitution([
+                FindPackageShare('task_priority_kinematic_control'), 'launch',
+                'task_priority_target_markers.launch.py',
+            ])),
+            launch_arguments={
+                'config_file': str(bringup / 'config' / 'g1_target_markers.yaml'),
+                'world_frame': 'world',
+                'task_topic_prefix': '/task_priority/tasks',
+            }.items(),
+            condition=IfCondition(LaunchConfiguration('markers')),
+        ),
+        Node(
+            package='joy', executable='joy_node', name='joy_node',
+            parameters=[{'device_id': 0, 'deadzone': 0.05, 'autorepeat_rate': 20.0}],
+            condition=IfCondition(LaunchConfiguration('teleop')),
+            output='screen',
+        ),
+        Node(
+            package='sura_teleop', executable='cirtesub_teleop', name='sura_teleop',
+            parameters=[str(bringup / 'config' / 'g1_teleop.yaml')],
+            condition=IfCondition(LaunchConfiguration('teleop')),
+            output='screen',
+        ),
         Node(
             package='rviz2',
             executable='rviz2',
@@ -101,6 +137,9 @@ def generate_launch_description():
         DeclareLaunchArgument('use_mock', default_value='false'),
         DeclareLaunchArgument('start_sim', default_value='true'),
         DeclareLaunchArgument('rviz', default_value='false'),
+        DeclareLaunchArgument('markers', default_value=LaunchConfiguration('rviz')),
+        DeclareLaunchArgument('publish_world_tf', default_value='true'),
+        DeclareLaunchArgument('teleop', default_value='false'),
         DeclareLaunchArgument('headless', default_value='false'),
         OpaqueFunction(function=launch_setup),
     ])

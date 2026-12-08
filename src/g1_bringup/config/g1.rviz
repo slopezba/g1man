@@ -1,6 +1,6 @@
 Visualization Manager:
   Global Options:
-    Fixed Frame: pelvis
+    Fixed Frame: world
   Displays:
     - Class: rviz_default_plugins/RobotModel
       Name: G1
@@ -9,6 +9,22 @@ Visualization Manager:
       Description Topic:
         Value: /robot_description
         Durability Policy: Transient Local
+    - Class: rviz_default_plugins/TF
+      Name: TF
+      Enabled: true
+      Marker Scale: 0.15
+      Show Names: true
+      Show Axes: true
+      Show Arrows: true
+      Show Frames: true
+    - Class: rviz_default_plugins/InteractiveMarkers
+      Name: Left Hand Target
+      Enabled: true
+      Update Topic: /task_priority/tasks/left_pose/interactive_marker/update
+    - Class: rviz_default_plugins/InteractiveMarkers
+      Name: Right Hand Target
+      Enabled: true
+      Update Topic: /task_priority/tasks/right_pose/interactive_marker/update
   Views:
     Current:
       Class: rviz_default_plugins/Orbit
