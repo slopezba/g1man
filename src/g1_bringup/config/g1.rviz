@@ -1,0 +1,17 @@
+Visualization Manager:
+  Global Options:
+    Fixed Frame: pelvis
+  Displays:
+    - Class: rviz_default_plugins/RobotModel
+      Name: G1
+      Enabled: true
+      Description Source: Topic
+      Description Topic:
+        Value: /robot_description
+        Durability Policy: Transient Local
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Distance: 2.5
+      Pitch: 0.25
+      Yaw: 0.6

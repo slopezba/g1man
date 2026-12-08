@@ -51,3 +51,57 @@ Please refer to the individual README.md files inside each subdirectory for spec
 The simulation build in this repository includes `g1_sim` and the `unitree_api`, `unitree_go`, and `unitree_hg` message packages. See the [MuJoCo setup guide](mujoco/README.md) for the pip dependencies, editable Unitree SDK install, and DDS configuration. The simulator defaults to `ROS_DOMAIN_ID=1`. Leave `G1_DDS_INTERFACE` unset or empty to use `CYCLONEDDS_URI` or automatic interface selection, or set it to an explicit interface name.
 
 Start the installed simulation with `ros2 launch g1_sim g1_sim.launch.py`. The FastSAC policy owns the legs and waist. Publish arm commands to `/arm_sdk` for joints 15–28 with the blend weight in `motor_cmd[29].q`, and send pelvis-frame base velocity as a Twist on `/g1/cmd_vel`.
+
+## ros2_control / TPIK
+
+Build and source `g1_ros2_control` and `g1_bringup` in the Humble
+workspace with `task_priority_kinematic_control` and its dependencies.
+Use the same [DDS settings](mujoco/README.md) in the launch and CLI terminals.
+
+```bash
+export ROS_DOMAIN_ID=1
+export RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
+ros2 launch g1_bringup g1_tpik.launch.py
+```
+
+Use `start_sim:=false` to connect to an existing G1 transport or
+`use_mock:=true start_sim:=false` to run offline. The joint and IMU
+broadcasters start active and TPIK starts inactive. Activate it from a
+second terminal with the same workspace and DDS environment.
+
+```bash
+ros2 control switch_controllers --activate task_priority_controller
+```
+
+Deactivating TPIK leaves the `G1System` hardware active. After the
+activation ramp, the arm blend weight stays at 1 and the arms hold
+their last commanded pose. To hand the arms back to the locomotion
+policy, deactivate TPIK first, then deactivate the hardware. This
+ramps the blend weight to 0 while holding the last targets.
+
+```bash
+ros2 control switch_controllers --deactivate task_priority_controller
+ros2 control set_hardware_component_state G1System inactive
+```
+
+To take control again, reactivate the hardware first. It starts from
+the measured arm pose and ramps the weight back up. Then activate TPIK.
+
+```bash
+ros2 control set_hardware_component_state G1System active
+ros2 control switch_controllers --activate task_priority_controller
+```
+
+Send left-hand targets as `geometry_msgs/msg/PoseStamped` on
+`/task_priority/tasks/left_pose/target`. The right-hand topic is
+`/task_priority/tasks/right_pose/target`. Choose a pose within the arm's
+workspace. In phase 1, `world` is the fixed torso reference supplied
+by the static Navigator.
+
+```bash
+ros2 topic pub --once /task_priority/tasks/left_pose/target geometry_msgs/msg/PoseStamped \
+  '{header: {frame_id: world}, pose: {position: {x: 0.30, y: 0.22, z: 0.03}, orientation: {w: 1.0}}}'
+```
+
+See [g1_bringup](src/g1_bringup/README.md) for launch options and
+[g1_ros2_control](src/g1_ros2_control/README.md) for hardware parameters.

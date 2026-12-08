@@ -1,0 +1,103 @@
+controller_manager:
+  ros__parameters:
+    update_rate: 100
+    joint_state_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+    imu_sensor_broadcaster:
+      type: imu_sensor_broadcaster/IMUSensorBroadcaster
+    task_priority_controller:
+      type: task_priority_kinematic_control/TaskPriorityController
+
+imu_sensor_broadcaster:
+  ros__parameters:
+    sensor_name: g1_imu
+    frame_id: pelvis  # The MuJoCo primary IMU site is at the pelvis origin.
+
+task_priority_controller:
+  ros__parameters:
+    backend_plugin: task_priority_kinematic_control/KDLKinematicsBackend
+    base_frame: torso_link
+    world_frame: world
+    left_tip_frame: left_rubber_hand
+    right_tip_frame: right_rubber_hand
+    left_arm_joints:
+      - left_shoulder_pitch_joint
+      - left_shoulder_roll_joint
+      - left_shoulder_yaw_joint
+      - left_elbow_joint
+      - left_wrist_roll_joint
+      - left_wrist_pitch_joint
+      - left_wrist_yaw_joint
+    right_arm_joints:
+      - right_shoulder_pitch_joint
+      - right_shoulder_roll_joint
+      - right_shoulder_yaw_joint
+      - right_elbow_joint
+      - right_wrist_roll_joint
+      - right_wrist_pitch_joint
+      - right_wrist_yaw_joint
+    # Phase 1 uses the two arm chains with a fixed torso in the TPIK world.
+    active_base_dofs: []
+    base_command_mode: topic
+    base_command_topic: /g1/cmd_vel
+    navigator_topic: /g1/navigator
+    navigator_timeout: 0.5
+    solver_method: dls
+    dls_lambda: 0.05
+    # Generalized order is left arm then right arm (7 + 7).
+    dof_weights: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+    velocity_limits: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+
+    task_ids: [joint_limits, left_pose, right_pose, left_nominal, right_nominal]
+    tasks.joint_limits.plugin: task_priority_kinematic_control/JointLimitsTask
+    tasks.joint_limits.enabled: true
+    tasks.joint_limits.priority: 0.0
+    tasks.joint_limits.alpha: 0.1
+    tasks.joint_limits.delta: 0.15
+    tasks.joint_limits.gain_scalar: 0.5
+    tasks.joint_limits.lower_limits: [-3.0892, -1.5882, -2.618, -1.0472, -1.972222054, -1.614429558, -1.614429558, -3.0892, -2.2515, -2.618, -1.0472, -1.972222054, -1.614429558, -1.614429558]
+    tasks.joint_limits.upper_limits: [2.6704, 2.2515, 2.618, 2.0944, 1.972222054, 1.614429558, 1.614429558, 2.6704, 1.5882, 2.618, 2.0944, 1.972222054, 1.614429558, 1.614429558]
+
+    tasks.left_pose.plugin: task_priority_kinematic_control/EndEffectorPoseTask
+    tasks.left_pose.enabled: true
+    tasks.left_pose.priority: 1.0
+    tasks.left_pose.group: left
+    tasks.left_pose.frame_id: left_rubber_hand
+    tasks.left_pose.gain: [1.0, 1.0, 1.0, 0.7, 0.7, 0.7]
+
+    tasks.right_pose.plugin: task_priority_kinematic_control/EndEffectorPoseTask
+    tasks.right_pose.enabled: true
+    tasks.right_pose.priority: 2.0
+    tasks.right_pose.group: right
+    tasks.right_pose.frame_id: right_rubber_hand
+    tasks.right_pose.gain: [1.0, 1.0, 1.0, 0.7, 0.7, 0.7]
+
+    # Low-priority posture uses the locomotion policy’s nominal arm angles.
+    tasks.left_nominal.plugin: task_priority_kinematic_control/JointNominalTask
+    tasks.left_nominal.enabled: true
+    tasks.left_nominal.priority: 3.0
+    tasks.left_nominal.group: left
+    tasks.left_nominal.joint_names:
+      - left_shoulder_pitch_joint
+      - left_shoulder_roll_joint
+      - left_shoulder_yaw_joint
+      - left_elbow_joint
+      - left_wrist_roll_joint
+      - left_wrist_pitch_joint
+      - left_wrist_yaw_joint
+    tasks.left_nominal.target: [0.2, 0.2, 0.0, 0.6, 0.0, 0.0, 0.0]
+    tasks.left_nominal.gain: [0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2]
+    tasks.right_nominal.plugin: task_priority_kinematic_control/JointNominalTask
+    tasks.right_nominal.enabled: true
+    tasks.right_nominal.priority: 4.0
+    tasks.right_nominal.group: right
+    tasks.right_nominal.joint_names:
+      - right_shoulder_pitch_joint
+      - right_shoulder_roll_joint
+      - right_shoulder_yaw_joint
+      - right_elbow_joint
+      - right_wrist_roll_joint
+      - right_wrist_pitch_joint
+      - right_wrist_yaw_joint
+    tasks.right_nominal.target: [0.2, -0.2, 0.0, 0.6, 0.0, 0.0, 0.0]
+    tasks.right_nominal.gain: [0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2]

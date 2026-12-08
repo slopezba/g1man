@@ -1,0 +1,7 @@
+<library path="g1_sdk2_system">
+  <class name="g1_ros2_control/G1Sdk2System"
+         type="g1_ros2_control::G1Sdk2System"
+         base_class_type="hardware_interface::SystemInterface">
+    <description>Unitree G1 LowState and arm SDK bridge.</description>
+  </class>
+</library>

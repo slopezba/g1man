@@ -1,0 +1,113 @@
+<?xml version="1.0"?>
+<robot name="g1_29dof_ros2_control" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:arg name="use_mock" default="false"/>
+  <xacro:arg name="lowstate_topic" default="/lowstate"/>
+  <xacro:arg name="arm_sdk_topic" default="/arm_sdk"/>
+  <xacro:arg name="lowstate_timeout" default="0.2"/>
+  <xacro:arg name="weight_ramp_time" default="1.0"/>
+  <xacro:include filename="g1_29dof.urdf"/>
+
+  <xacro:macro name="initialized_state" params="name value:=0.0">
+    <state_interface name="${name}">
+      <param name="initial_value">${value}</param>
+    </state_interface>
+  </xacro:macro>
+
+  <xacro:macro name="motor_states" params="index">
+    <param name="motor_index">${index}</param>
+    <xacro:initialized_state name="position"/>
+    <xacro:initialized_state name="velocity"/>
+    <xacro:initialized_state name="effort"/>
+  </xacro:macro>
+  <xacro:macro name="policy_joint" params="name index">
+    <joint name="${name}">
+      <xacro:motor_states index="${index}"/>
+    </joint>
+  </xacro:macro>
+  <xacro:macro name="arm_joint" params="name index lower upper kp kd">
+    <joint name="${name}">
+      <xacro:motor_states index="${index}"/>
+      <param name="kp">${kp}</param>
+      <param name="kd">${kd}</param>
+      <command_interface name="position">
+        <param name="min">${lower}</param>
+        <param name="max">${upper}</param>
+      </command_interface>
+      <command_interface name="velocity"/>
+    </joint>
+  </xacro:macro>
+
+  <ros2_control name="G1System" type="system">
+    <hardware>
+      <xacro:if value="$(arg use_mock)">
+        <plugin>mock_components/GenericSystem</plugin>
+        <param name="calculate_dynamics">true</param>
+      </xacro:if>
+      <xacro:unless value="$(arg use_mock)">
+        <plugin>g1_ros2_control/G1Sdk2System</plugin>
+        <param name="lowstate_topic">$(arg lowstate_topic)</param>
+        <param name="arm_sdk_topic">$(arg arm_sdk_topic)</param>
+        <param name="lowstate_timeout">$(arg lowstate_timeout)</param>
+        <param name="weight_ramp_time">$(arg weight_ramp_time)</param>
+      </xacro:unless>
+    </hardware>
+
+    <!-- SDK motor order from the locomotion policy. -->
+    <xacro:policy_joint name="left_hip_pitch_joint" index="0"/>
+    <xacro:policy_joint name="left_hip_roll_joint" index="1"/>
+    <xacro:policy_joint name="left_hip_yaw_joint" index="2"/>
+    <xacro:policy_joint name="left_knee_joint" index="3"/>
+    <xacro:policy_joint name="left_ankle_pitch_joint" index="4"/>
+    <xacro:policy_joint name="left_ankle_roll_joint" index="5"/>
+    <xacro:policy_joint name="right_hip_pitch_joint" index="6"/>
+    <xacro:policy_joint name="right_hip_roll_joint" index="7"/>
+    <xacro:policy_joint name="right_hip_yaw_joint" index="8"/>
+    <xacro:policy_joint name="right_knee_joint" index="9"/>
+    <xacro:policy_joint name="right_ankle_pitch_joint" index="10"/>
+    <xacro:policy_joint name="right_ankle_roll_joint" index="11"/>
+    <xacro:policy_joint name="waist_yaw_joint" index="12"/>
+    <xacro:policy_joint name="waist_roll_joint" index="13"/>
+    <xacro:policy_joint name="waist_pitch_joint" index="14"/>
+    <xacro:arm_joint name="left_shoulder_pitch_joint" index="15" lower="-3.0892"
+                     upper="2.6704" kp="14.25" kd="0.91"/>
+    <xacro:arm_joint name="left_shoulder_roll_joint" index="16" lower="-1.5882"
+                     upper="2.2515" kp="14.25" kd="0.91"/>
+    <xacro:arm_joint name="left_shoulder_yaw_joint" index="17" lower="-2.618"
+                     upper="2.618" kp="14.25" kd="0.91"/>
+    <xacro:arm_joint name="left_elbow_joint" index="18" lower="-1.0472"
+                     upper="2.0944" kp="14.25" kd="0.91"/>
+    <xacro:arm_joint name="left_wrist_roll_joint" index="19" lower="-1.972222054"
+                     upper="1.972222054" kp="16.78" kd="1.07"/>
+    <xacro:arm_joint name="left_wrist_pitch_joint" index="20" lower="-1.614429558"
+                     upper="1.614429558" kp="16.78" kd="1.07"/>
+    <xacro:arm_joint name="left_wrist_yaw_joint" index="21" lower="-1.614429558"
+                     upper="1.614429558" kp="16.78" kd="1.07"/>
+    <xacro:arm_joint name="right_shoulder_pitch_joint" index="22" lower="-3.0892"
+                     upper="2.6704" kp="14.25" kd="0.91"/>
+    <xacro:arm_joint name="right_shoulder_roll_joint" index="23" lower="-2.2515"
+                     upper="1.5882" kp="14.25" kd="0.91"/>
+    <xacro:arm_joint name="right_shoulder_yaw_joint" index="24" lower="-2.618"
+                     upper="2.618" kp="14.25" kd="0.91"/>
+    <xacro:arm_joint name="right_elbow_joint" index="25" lower="-1.0472"
+                     upper="2.0944" kp="14.25" kd="0.91"/>
+    <xacro:arm_joint name="right_wrist_roll_joint" index="26" lower="-1.972222054"
+                     upper="1.972222054" kp="16.78" kd="1.07"/>
+    <xacro:arm_joint name="right_wrist_pitch_joint" index="27" lower="-1.614429558"
+                     upper="1.614429558" kp="16.78" kd="1.07"/>
+    <xacro:arm_joint name="right_wrist_yaw_joint" index="28" lower="-1.614429558"
+                     upper="1.614429558" kp="16.78" kd="1.07"/>
+
+    <sensor name="g1_imu">
+      <xacro:initialized_state name="orientation.x"/>
+      <xacro:initialized_state name="orientation.y"/>
+      <xacro:initialized_state name="orientation.z"/>
+      <xacro:initialized_state name="orientation.w" value="1.0"/>
+      <xacro:initialized_state name="angular_velocity.x"/>
+      <xacro:initialized_state name="angular_velocity.y"/>
+      <xacro:initialized_state name="angular_velocity.z"/>
+      <xacro:initialized_state name="linear_acceleration.x"/>
+      <xacro:initialized_state name="linear_acceleration.y"/>
+      <xacro:initialized_state name="linear_acceleration.z"/>
+    </sensor>
+  </ros2_control>
+</robot>

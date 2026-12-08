@@ -1,0 +1,106 @@
+from pathlib import Path
+import subprocess
+from tempfile import NamedTemporaryFile
+
+import yaml
+from launch import LaunchDescription
+from launch.actions import (
+    DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction, RegisterEventHandler,
+)
+from launch.conditions import IfCondition
+from launch.event_handlers import OnProcessExit, OnShutdown
+from launch.logging import get_logger
+from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch.substitutions import FindExecutable, LaunchConfiguration, PathJoinSubstitution
+from launch_ros.actions import Node
+from launch_ros.parameter_descriptions import ParameterValue
+from launch_ros.substitutions import FindPackageShare
+
+
+def launch_setup(context):
+    bringup = Path(FindPackageShare('g1_bringup').perform(context))
+    xacro = bringup / 'urdf' / 'g1_ros2_control.urdf.xacro'
+    controllers = bringup / 'config' / 'g1_controllers_humble.yaml'
+    use_mock = LaunchConfiguration('use_mock').perform(context)
+    description = subprocess.check_output(
+        [FindExecutable(name='xacro').perform(context), str(xacro), f'use_mock:={use_mock}'],
+        text=True,
+    )
+
+    # TPIK needs a local copy before configure runs inside the controller manager executor.
+    parameters = yaml.safe_load(controllers.read_text(encoding='utf-8'))
+    parameters['task_priority_controller']['ros__parameters']['robot_description'] = description
+    with NamedTemporaryFile(
+        mode='w', encoding='utf-8', prefix='g1_controllers_', suffix='.yaml', delete=False,
+    ) as stream:
+        yaml.safe_dump(parameters, stream)
+        runtime_parameters = Path(stream.name)
+
+    def cleanup_parameters(_context):
+        runtime_parameters.unlink(missing_ok=True)
+        return []
+
+    def spawner(name, *options):
+        return Node(
+            package='controller_manager',
+            executable='spawner',
+            arguments=[
+                name, '--controller-manager', '/controller_manager',
+                '--param-file', str(runtime_parameters), *options,
+            ],
+            output='screen',
+        )
+
+    tpik_loader = spawner('task_priority_controller', '--load-only')
+
+    def configure_tpik(event, _context):
+        if event.returncode != 0:
+            get_logger('g1_bringup').error('TPIK could not be loaded')
+            return []
+        return [Node(package='g1_bringup', executable='configure_tpik.py', output='screen')]
+
+    return [
+        RegisterEventHandler(OnShutdown(on_shutdown=[OpaqueFunction(function=cleanup_parameters)])),
+        IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(PathJoinSubstitution([
+                FindPackageShare('g1_sim'), 'launch', 'g1_sim.launch.py',
+            ])),
+            condition=IfCondition(LaunchConfiguration('start_sim')),
+            launch_arguments={'headless': LaunchConfiguration('headless')}.items(),
+        ),
+        Node(
+            package='robot_state_publisher',
+            executable='robot_state_publisher',
+            parameters=[{'robot_description': ParameterValue(description, value_type=str)}],
+            output='screen',
+        ),
+        Node(
+            package='controller_manager',
+            executable='ros2_control_node',
+            parameters=[str(controllers)],
+            remappings=[('~/robot_description', '/robot_description')],
+            output='screen',
+        ),
+        Node(package='g1_bringup', executable='static_navigator.py', output='screen'),
+        spawner('joint_state_broadcaster'),
+        spawner('imu_sensor_broadcaster'),
+        RegisterEventHandler(OnProcessExit(target_action=tpik_loader, on_exit=configure_tpik)),
+        tpik_loader,
+        Node(
+            package='rviz2',
+            executable='rviz2',
+            arguments=['-d', str(bringup / 'config' / 'g1.rviz')],
+            condition=IfCondition(LaunchConfiguration('rviz')),
+            output='screen',
+        ),
+    ]
+
+
+def generate_launch_description():
+    return LaunchDescription([
+        DeclareLaunchArgument('use_mock', default_value='false'),
+        DeclareLaunchArgument('start_sim', default_value='true'),
+        DeclareLaunchArgument('rviz', default_value='false'),
+        DeclareLaunchArgument('headless', default_value='false'),
+        OpaqueFunction(function=launch_setup),
+    ])
