@@ -19,6 +19,9 @@ def start_simulation(context):
         '--cmd-vel-topic', LaunchConfiguration('cmd_vel_topic').perform(context),
     ]
 
+    if IfCondition(LaunchConfiguration('grasp_assist')).evaluate(context):
+        sim_cmd.append('--grasp-assist')
+
     if IfCondition(LaunchConfiguration('headless')).evaluate(context):
         sim_cmd.append('--headless')
 
@@ -41,6 +44,7 @@ def generate_launch_description():
         DeclareLaunchArgument('legacy_udp_arms', default_value='false'),
         DeclareLaunchArgument('perception_bridge', default_value='false'),
         DeclareLaunchArgument('publish_joint_states', default_value='false'),
+        DeclareLaunchArgument('grasp_assist', default_value='false'),
         DeclareLaunchArgument('scene', default_value='dex3', choices=['dex3', 'zip_tie', 'legacy']),
         DeclareLaunchArgument('no_hand_joint_states', default_value='false'),
         DeclareLaunchArgument('headless', default_value='false'),

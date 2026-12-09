@@ -45,18 +45,21 @@ To start MuJoCo and the policy directly from the repository root, run `python3 m
 ## Dex3 hands and scenes
 
 Use `scene:=dex3` (the default) for the G1 with Dex3 hands on a plain floor.
-`scene:=zip_tie` adds the articulated zip tie, with its head welded in front of
-the left palm and the strip welded 10 cm from its tip in front of the right
-palm. `scene:=legacy` selects the rubber-hand robot with the original objects
-and terrain. The direct simulator accepts the same names with `--scene`.
+`scene:=zip_tie` starts with the left Dex3 fingers pinching the head and the
+right fingers pinching the strip 10 cm from the free tip. Set
+`grasp_assist:=true` (direct simulator flag `--grasp-assist`) to enable
+optional grip welds. `scene:=legacy` selects the rubber-hand robot with the
+original objects and terrain. The direct simulator takes the same scene names
+with `--scene`.
 
 `rt/lowcmd` and `rt/lowstate` use the 29 body motors at indices 0–28.
 Each Dex3 hand subscribes to `rt/dex3/<side>/cmd` (`HandCmd_`) and publishes
 `rt/dex3/<side>/state` (`HandState_`) at the low-state rate. Use `left` or
 `right` for `<side>`. Slots 0–6 per hand are `thumb_0`, `thumb_1`, `thumb_2`,
 `middle_0`, `middle_1`, `index_0`, `index_1`. The MuJoCo actuator indices
-are 29–35 for the left hand and 36–42 for the right. Each hand returns to
-its slightly open PD target after 0.5 s without a command.
+are 29–35 for the left hand and 36–42 for the right. After 0.5 s without
+a command, each hand returns to its scene's PD target. The `zip_tie` scene
+uses the grasp pose and the `dex3` scene uses the slightly open pose.
 
 The simulator publishes the 14 finger positions on `/joint_states` at
 about 30 Hz. Pass `--no-hand-joint-states` to the simulator or

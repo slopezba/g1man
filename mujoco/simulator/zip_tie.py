@@ -9,14 +9,30 @@ import mujoco as mj
 import numpy as np
 
 if __package__:
-    from .standing_pose import HAND_ANGLES, STANDING_ANGLES
+    from .standing_pose import GRASP_ANGLES, STANDING_ANGLES
 else:
-    from standing_pose import HAND_ANGLES, STANDING_ANGLES
+    from standing_pose import GRASP_ANGLES, STANDING_ANGLES
 
 HEAD = 'brida_head'
 TIP = 'brida_tip'
 HANDS = ('left_hand_palm_link', 'right_hand_palm_link')
-HAND_OFFSETS = ((0.118, -0.040, 0), (0.118, 0.040, 0))
+HAND_OFFSETS = ((0.09597128, -0.06116128, -0.00444591),
+                (0.10043010, 0.05966915, -0.00657772))
+ARC_ROLL = -0.12657996
+# Capsule endpoints in distal link frames, in metres and in thumb/middle/index order.
+GRASP_PADS = (
+    (
+        ((0.002004, -0.050031, -0.000234), (0.007032, -0.052635, -0.002220)),
+        ((0.044612, 0.002838, 0.021100), (0.048028, 0.001697, 0.012852)),
+        ((0.044769, 0.003018, -0.021867), (0.041559, 0.001943, -0.013528)),
+    ),
+    (
+        ((0.002946970, 0.048815511, -0.005328352), (-0.009905227, 0.059266795, -0.022694747)),
+        ((0.039258973, 0.003409764, 0.020251316), (0.042552351, -0.001235692, 0.014632294)),
+        ((0.040406000, -0.008022003, -0.019891618), (0.039647377, -0.013665680, -0.025510640)),
+    ),
+)
+PAD_LINKS = ('thumb_2', 'middle_1', 'index_1')
 GRASP_SITES = (('brida_left_hand', HEAD), ('brida_right_hand', 'brida_grip'))
 
 
@@ -59,6 +75,7 @@ def initial_shape(left, right, root_offset, lengths, count):
     """Fit a planar circular arc through the two grasp points."""
     chord = unit(right - left)
     soft_axis = unit(np.cross(chord, [0, 0, -1]))
+    soft_axis = math.cos(ARC_ROLL) * soft_axis + math.sin(ARC_ROLL) * np.cross(chord, soft_axis)
     head_frame = np.column_stack((soft_axis, np.cross(-chord, soft_axis), -chord))
     indices = np.arange(len(lengths))
     for _ in range(12):
@@ -105,12 +122,14 @@ def add_meshes(spec, body, directory, entry, offset, color):
             name=name, type=mj.mjtGeom.mjGEOM_MESH, meshname=name, pos=offset,
             density=1140 if physical else 0, rgba=(*color, 0 if physical else 1),
             contype=2 if physical else 0, conaffinity=2 if physical else 0,
-            group=3 if physical else 2,
+            group=3 if physical else 2, condim=6,
+            friction=[1.6, 0.008, 0.0005], solref=[0.01, 1],
+            solimp=[0.9, 0.98, 0.001, 0.5, 2], margin=0, gap=0,
         )
 
 
 class ZipTie:
-    def __init__(self, scene_path, timestep):
+    def __init__(self, scene_path, timestep, grasp_assist=False):
         directory = asset_directory()
         asset = json.loads((directory / 'asset.json').read_text())
         segments = asset['segments']
@@ -125,13 +144,25 @@ class ZipTie:
         spec.option.timestep = timestep
         spec.option.integrator = mj.mjtIntegrator.mjINT_IMPLICITFAST
         for geom in spec.geoms:
-            # The welds carry the grasp. Preserve environment and strip
-            # self-contact while filtering contacts with the robot.
+            # Keep tie collisions on a separate mask from robot self-collision.
             body = geom.parent
             while body.name not in ('world', 'pelvis'):
                 body = body.parent
             if body.name == 'world' and geom.conaffinity:
                 geom.conaffinity |= 2
+        if not grasp_assist:
+            spec.option.noslip_iterations = 5
+            pad_friction = ([1.6, 0.008, 0.0005], [2.0, 0.02, 0.0015])
+            for side, pads, friction in zip(('left', 'right'), GRASP_PADS, pad_friction):
+                for finger, (center, anchor) in zip(PAD_LINKS, pads):
+                    body = spec.body(f'{side}_hand_{finger}_link')
+                    body.add_geom(
+                        name=f'{side}_{finger}_grasp_pad', type=mj.mjtGeom.mjGEOM_CAPSULE,
+                        fromto=[*center, *anchor], size=[0.009, 0, 0], mass=0,
+                        contype=0, conaffinity=2, group=3, rgba=[0, 0, 0, 0],
+                        friction=friction, condim=6, margin=0, gap=0,
+                        solref=[0.01, 1], solimp=[0.9, 0.98, 0.001, 0.5, 2],
+                    )
 
         head = spec.worldbody.add_body(name=HEAD)
         head.add_freejoint(name='brida_free')
@@ -149,17 +180,18 @@ class ZipTie:
         parent = head
         previous = head_origin
         self.segment_names = []
+        # Dissipate spring recoil when one hand releases the loaded strip.
+        # The weld-assist scene retains its original joint damping.
+        damping_scale = 1 if grasp_assist else 8
         for index, entry in enumerate(segments):
             name = f'brida_strip_{index:02}'
             self.segment_names.append(name)
             joint = np.array(entry['joint'])
             body = parent.add_body(name=name, pos=joint - previous)
-            # Joint damping and a small reflected inertia stabilize the
-            # low-mass hinge dynamics at 5 ms. Link inertias come from the meshes.
             for axis_index, (axis, stiffness) in enumerate(zip(np.eye(3), stiffnesses)):
                 body.add_joint(
                     name=f'{name}_{axis_index}', type=mj.mjtJoint.mjJNT_HINGE,
-                    axis=axis, stiffness=stiffness, damping=timestep * stiffness,
+                    axis=axis, stiffness=stiffness, damping=damping_scale * timestep * stiffness,
                     armature=5e-5,
                 )
             add_meshes(spec, body, directory, entry, np.array(entry['origin']) - joint, (1, 1, 1))
@@ -172,7 +204,7 @@ class ZipTie:
         # Derive the local hand-site orientations at the fitted standing pose.
         model = spec.compile()
         data = mj.MjData(model)
-        data.qpos[motor_addresses(model)[0]] = STANDING_ANGLES + HAND_ANGLES
+        data.qpos[motor_addresses(model)[0]] = STANDING_ANGLES + GRASP_ANGLES
         mj.mj_forward(model, data)
         palms = [data.body(name) for name in HANDS]
         left, right = [palm.xpos + palm.xmat.reshape(3, 3) @ offset
@@ -188,9 +220,10 @@ class ZipTie:
             orientation = palm.xmat.reshape(3, 3).T @ data.site(tie_site).xmat.reshape(3, 3)
             spec.body(palm.name).add_site(name=hand_site, pos=offset, quat=quaternion(orientation),
                                      rgba=[0, 0, 0, 0])
-            spec.add_equality(name=f'{hand_site}_weld', type=mj.mjtEq.mjEQ_WELD,
-                              objtype=mj.mjtObj.mjOBJ_SITE, name1=hand_site, name2=tie_site,
-                              active=True, solref=[2 * timestep, 1], data=[0] * 10 + [0.02, 0])
+            if grasp_assist:
+                spec.add_equality(name=f'{hand_site}_weld', type=mj.mjtEq.mjEQ_WELD,
+                                  objtype=mj.mjtObj.mjOBJ_SITE, name1=hand_site, name2=tie_site,
+                                  active=True, solref=[2 * timestep, 1], data=[0] * 10 + [0.02, 0])
 
         self.model = spec.compile()
         self.motor_qpos, self.motor_dofs = motor_addresses(self.model)
@@ -198,7 +231,7 @@ class ZipTie:
     def place_standing(self, data):
         """Place the robot and fit both grasps, preserving the base XY position."""
         data.qpos[2:7] = self.model.qpos0[2:7]
-        data.qpos[self.motor_qpos] = STANDING_ANGLES + HAND_ANGLES
+        data.qpos[self.motor_qpos] = STANDING_ANGLES + GRASP_ANGLES
         data.qvel[:] = 0
         data.qacc_warmstart[:] = 0
         data.eq_active[:] = self.model.eq_active0

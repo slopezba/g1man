@@ -11,6 +11,8 @@
   <exec_depend>sensor_msgs</exec_depend>
   <exec_depend>task_priority_kinematic_control</exec_depend>
   <test_depend>python3-pytest</test_depend>
+  <exec_depend>unitree_hg</exec_depend>
+
   <export>
     <build_type>ament_python</build_type>
   </export>

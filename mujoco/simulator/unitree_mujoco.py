@@ -70,11 +70,11 @@ def ResetServerThread(zip_tie, has_hands):
                 print(f"[ERROR] Fallo en el teletransporte de MuJoCo: {e}")
 
 
-def SimulationThread(zip_tie_publisher, hand_publisher, has_hands):
+def SimulationThread(zip_tie_publisher, hand_publisher, has_hands, zip_tie):
     global mj_data, mj_model
 
     config.initialize_dds()
-    unitree = UnitreeSdk2Bridge(mj_model, mj_data)
+    unitree = UnitreeSdk2Bridge(mj_model, mj_data, grasp=zip_tie is not None)
 
     if config.USE_JOYSTICK:
         unitree.SetupJoystick(device_id=0, js_type=config.JOYSTICK_TYPE)
@@ -93,9 +93,7 @@ def SimulationThread(zip_tie_publisher, hand_publisher, has_hands):
                     )
             # Keep the fitted standing pose until FastSAC has read LowState
             # and sent its first motor command.
-            if not has_hands or unitree.received_low_cmd:
-                unitree.apply_hand_controls()
-                mujoco.mj_step(mj_model, mj_data)
+            unitree.step_simulation(wait_for_low_cmd=has_hands)
             if step_start >= next_publication:
                 if zip_tie_publisher is not None:
                     zip_tie_publisher.publish_geometry(mj_model, mj_data)
@@ -166,6 +164,7 @@ def main():
 
     parser = argparse.ArgumentParser(description="Run the G1 MuJoCo simulator.")
     parser.add_argument("--headless", action="store_true", help="Disable the viewer and camera streams.")
+    parser.add_argument("--grasp-assist", action="store_true")
     parser.add_argument("--scene", choices=["dex3", "zip_tie", "legacy"], default="dex3")
     parser.add_argument("--no-hand-joint-states", action="store_true",
                         help="Disable the Dex3 finger publisher on /joint_states.")
@@ -180,7 +179,7 @@ def main():
     if args.scene == "zip_tie":
         from zip_tie import ZipTie
 
-        zip_tie = ZipTie(scene_path, config.SIMULATE_DT)
+        zip_tie = ZipTie(scene_path, config.SIMULATE_DT, grasp_assist=args.grasp_assist)
         mj_model = zip_tie.model
     else:
         mj_model = mujoco.MjModel.from_xml_path(scene_path)
@@ -237,7 +236,7 @@ def main():
 
                 hand_publisher = HandJointStatePublisher(mj_model, context=ros_context)
         if not stopping:
-            SimulationThread(zip_tie_publisher, hand_publisher, has_hands)
+            SimulationThread(zip_tie_publisher, hand_publisher, has_hands, zip_tie)
     finally:
         stopping = True
         for worker in workers:

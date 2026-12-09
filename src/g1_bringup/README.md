@@ -88,14 +88,16 @@ Run these commands in separate terminals with the same workspace and DDS setting
 
 ```bash
 ros2 launch g1_bringup g1_tpik.launch.py scene:=zip_tie
-ros2 launch g1_bringup g1_gcs.launch.py
+ros2 launch g1_bringup g1_gcs.launch.py scene:=zip_tie
 ```
 
-The simulator attaches the zip tie head to the left Dex3 palm and the strip
-10 cm from its free tip to the right Dex3 palm. RViz shows the tie, the robot
-and the two interactive targets. Use RB + Y to toggle TPIK, RB + D-pad
+The left Dex3 fingers pinch the zip tie head, and the right fingers pinch
+the strip 10 cm from its free tip. Set `grasp_assist:=true` on
+`g1_tpik.launch.py` to enable grip welds. RViz shows the tie, the robot and
+the two interactive targets. Use RB + Y to toggle TPIK, RB + D-pad
 left/right to select and enable a hand, and LB + D-pad left/right to disable
-it. The sticks command XYZ and yaw, and LB + right stick commands roll and
+it. RT closes the selected hand and LT opens it. The sticks command XYZ and
+yaw, and LB + right stick commands roll and
 pitch. See the [G1 teleop README](../g1_teleop/README.md) for the full map.
 
 MuJoCo loads the meshes from the installed `cirtesub_stonefish` share. If the
@@ -103,10 +105,16 @@ share lacks the assets, set `G1_ZIP_TIE_ASSET_DIR` to the source
 `data/zip_tie/articulated_24` directory. The simulator publishes the head and
 tip poses and the RViz markers in `pelvis` under `/g1/brida/`.
 
-The offline check uses the production 5 ms timestep, joint PD, and a virtual
-upright support for the pelvis. It reports weld errors, segment speed and reset
-alignment after three seconds of simulated time.
+The offline check uses the simulator's bridge step and 5 ms timestep with
+FastSAC and no pelvis support. It measures palm-relative drift and drops during
+eight seconds of standing and a separate eight-second run with sinusoidal arm
+motion starting at two seconds. In the contact scene, it also checks whether
+the right hand retains the strip over a 20-second trial that opens the left
+hand. The standing trial prints the head height in the pelvis frame every two
+seconds.
 
 ```bash
-./mujoco/simulator/check_zip_tie.py  # from the repository root
+python3 mujoco/simulator/check_zip_tie.py
+python3 mujoco/simulator/check_zip_tie.py --grasp-assist
+python3 mujoco/simulator/check_zip_tie.py --trial standing --standing-seconds 20
 ```

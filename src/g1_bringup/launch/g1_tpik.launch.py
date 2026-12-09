@@ -69,6 +69,7 @@ def launch_setup(context):
             launch_arguments={
                 'headless': LaunchConfiguration('headless'),
                 'scene': LaunchConfiguration('scene'),
+                'grasp_assist': LaunchConfiguration('grasp_assist'),
                 'no_hand_joint_states': LaunchConfiguration('no_hand_joint_states'),
             }.items(),
         ),
@@ -131,6 +132,7 @@ def generate_launch_description():
         DeclareLaunchArgument('rviz', default_value='false'),
         DeclareLaunchArgument('markers', default_value=LaunchConfiguration('rviz')),
         DeclareLaunchArgument('publish_world_tf', default_value='true'),
+        DeclareLaunchArgument('grasp_assist', default_value='false'),
         DeclareLaunchArgument('scene', default_value='dex3', choices=['dex3', 'zip_tie', 'legacy']),
         DeclareLaunchArgument('no_hand_joint_states', default_value='false'),
         DeclareLaunchArgument('headless', default_value='false'),

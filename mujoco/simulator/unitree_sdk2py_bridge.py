@@ -14,7 +14,8 @@ from unitree_sdk2py.idl.default import unitree_go_msg_dds__WirelessController_
 from unitree_sdk2py.utils.thread import RecurrentThread
 
 import config
-from standing_pose import BODY_MOTOR_COUNT, FINGER_ORDER, HAND_ANGLES, HAND_KD, HAND_KP, HAND_SIDES
+from standing_pose import (BODY_MOTOR_COUNT, FINGER_ORDER, GRASP_ANGLES, GRASP_KD, GRASP_KP,
+                           HAND_ANGLES, HAND_KD, HAND_KP, HAND_SIDES)
 
 if config.ROBOT=="g1":
     from unitree_sdk2py.idl.unitree_hg.msg.dds_ import HandCmd_, HandState_, LowCmd_
@@ -37,7 +38,7 @@ HAND_COMMAND_TIMEOUT = 0.5
 
 class UnitreeSdk2Bridge:
 
-    def __init__(self, mj_model, mj_data):
+    def __init__(self, mj_model, mj_data, grasp=False, *, dds=True):
         self.mj_model = mj_model
         self.mj_data = mj_data
 
@@ -50,7 +51,9 @@ class UnitreeSdk2Bridge:
         self.idl_type = (self.num_motor > NUM_MOTOR_IDL_GO) # 0: unitree_go, 1: unitree_hg
 
         self.joystick = None
-        self.received_low_cmd = False
+        self.latest_low_cmd = None
+        self.applied_low_cmd = None
+        self.step_sensors = mj_data.sensordata.copy()
 
         # Check sensor
         for i in range(self.dim_motor_sensor, self.mj_model.nsensor):
@@ -63,15 +66,26 @@ class UnitreeSdk2Bridge:
                 self.have_frame_sensor = True
 
         self.hands = []
+        angles = GRASP_ANGLES if grasp else HAND_ANGLES
+        kp, kd = (GRASP_KP, GRASP_KD) if grasp else (HAND_KP, HAND_KD)
         if config.ROBOT == "g1" and self.num_motor == BODY_MOTOR_COUNT + len(HAND_ANGLES):
             for index, side in enumerate(HAND_SIDES):
                 start = BODY_MOTOR_COUNT + index * len(FINGER_ORDER)
-                self.hands.append(Dex3Hand(side, start, HAND_ANGLES[
-                    index * len(FINGER_ORDER):(index + 1) * len(FINGER_ORDER)
-                ]))
+                motors = slice(start, start + len(FINGER_ORDER))
+                joints = mj_model.actuator_trnid[motors, 0]
+                self.hands.append(Dex3Hand(
+                    side, motors, angles[motors.start - BODY_MOTOR_COUNT:motors.stop - BODY_MOTOR_COUNT],
+                    kp, kd, mj_model.jnt_qposadr[joints], mj_model.jnt_dofadr[joints],
+                ))
 
-        # Unitree sdk2 message
         self.low_state = LowState_default()
+        if dds:
+            self.start_dds()
+
+    def start_dds(self):
+        for hand in self.hands:
+            hand.start_dds()
+
         self.low_state_puber = ChannelPublisher(TOPIC_LOWSTATE, LowState_)
         self.low_state_puber.Init()
         self.lowStateThread = RecurrentThread(
@@ -123,66 +137,79 @@ class UnitreeSdk2Bridge:
         }
 
     def LowCmdHandler(self, msg: LowCmd_):
-        if self.mj_data != None:
-            for i in range(self.num_body_motor):
-                self.mj_data.ctrl[i] = (
-                    msg.motor_cmd[i].tau
-                    + msg.motor_cmd[i].kp
-                    * (msg.motor_cmd[i].q - self.mj_data.sensordata[i])
-                    + msg.motor_cmd[i].kd
-                    * (
-                        msg.motor_cmd[i].dq
-                        - self.mj_data.sensordata[i + self.num_motor]
-                    )
-                )
-            self.received_low_cmd = True
+        self.latest_low_cmd = msg
+
+    def step_simulation(self, wait_for_low_cmd, *, now=None):
+        command = self.latest_low_cmd
+        if wait_for_low_cmd and command is None:
+            return False
+        if command is not None and command is not self.applied_low_cmd:
+            sensors = self.mj_data.sensordata
+            for index in range(self.num_body_motor):
+                motor = command.motor_cmd[index]
+                self.mj_data.ctrl[index] = (motor.tau + motor.kp * (motor.q - sensors[index])
+                                            + motor.kd * (motor.dq - sensors[index + self.num_motor]))
+            self.applied_low_cmd = command
+
+        now = time.monotonic() if now is None else now
+        for hand in self.hands:
+            hand.apply_control(self.mj_data, now)
+        mujoco.mj_step(self.mj_model, self.mj_data)
+        # Keep the DDS publisher from reading a partially updated sensor frame.
+        self.step_sensors = self.mj_data.sensordata.copy()
+        return True
+
+    def read_low_state(self, sensors=None):
+        sensors = self.step_sensors if sensors is None else sensors
+        for i in range(self.num_body_motor):
+            self.low_state.motor_state[i].q = sensors[i]
+            self.low_state.motor_state[i].dq = sensors[
+                i + self.num_motor
+            ]
+            self.low_state.motor_state[i].tau_est = sensors[
+                i + 2 * self.num_motor
+            ]
+
+        if self.have_imu:
+            self.low_state.imu_state.quaternion[0] = sensors[
+                self.dim_motor_sensor + 0
+            ]
+            self.low_state.imu_state.quaternion[1] = sensors[
+                self.dim_motor_sensor + 1
+            ]
+            self.low_state.imu_state.quaternion[2] = sensors[
+                self.dim_motor_sensor + 2
+            ]
+            self.low_state.imu_state.quaternion[3] = sensors[
+                self.dim_motor_sensor + 3
+            ]
+
+            self.low_state.imu_state.gyroscope[0] = sensors[
+                self.dim_motor_sensor + 4
+            ]
+            self.low_state.imu_state.gyroscope[1] = sensors[
+                self.dim_motor_sensor + 5
+            ]
+            self.low_state.imu_state.gyroscope[2] = sensors[
+                self.dim_motor_sensor + 6
+            ]
+
+            self.low_state.imu_state.accelerometer[0] = sensors[
+                self.dim_motor_sensor + 7
+            ]
+            self.low_state.imu_state.accelerometer[1] = sensors[
+                self.dim_motor_sensor + 8
+            ]
+            self.low_state.imu_state.accelerometer[2] = sensors[
+                self.dim_motor_sensor + 9
+            ]
+
+        return self.low_state
 
     def PublishLowState(self):
-        if self.mj_data != None:
-            for i in range(self.num_body_motor):
-                self.low_state.motor_state[i].q = self.mj_data.sensordata[i]
-                self.low_state.motor_state[i].dq = self.mj_data.sensordata[
-                    i + self.num_motor
-                ]
-                self.low_state.motor_state[i].tau_est = self.mj_data.sensordata[
-                    i + 2 * self.num_motor
-                ]
-
-            if self.have_imu:
-
-                self.low_state.imu_state.quaternion[0] = self.mj_data.sensordata[
-                    self.dim_motor_sensor + 0
-                ]
-                self.low_state.imu_state.quaternion[1] = self.mj_data.sensordata[
-                    self.dim_motor_sensor + 1
-                ]
-                self.low_state.imu_state.quaternion[2] = self.mj_data.sensordata[
-                    self.dim_motor_sensor + 2
-                ]
-                self.low_state.imu_state.quaternion[3] = self.mj_data.sensordata[
-                    self.dim_motor_sensor + 3
-                ]
-
-                self.low_state.imu_state.gyroscope[0] = self.mj_data.sensordata[
-                    self.dim_motor_sensor + 4
-                ]
-                self.low_state.imu_state.gyroscope[1] = self.mj_data.sensordata[
-                    self.dim_motor_sensor + 5
-                ]
-                self.low_state.imu_state.gyroscope[2] = self.mj_data.sensordata[
-                    self.dim_motor_sensor + 6
-                ]
-
-                self.low_state.imu_state.accelerometer[0] = self.mj_data.sensordata[
-                    self.dim_motor_sensor + 7
-                ]
-                self.low_state.imu_state.accelerometer[1] = self.mj_data.sensordata[
-                    self.dim_motor_sensor + 8
-                ]
-                self.low_state.imu_state.accelerometer[2] = self.mj_data.sensordata[
-                    self.dim_motor_sensor + 9
-                ]
-
+        if self.mj_data is not None:
+            sensors = self.step_sensors
+            self.read_low_state(sensors)
             if self.joystick != None:
                 pygame.event.get()
                 # Buttons
@@ -237,12 +264,7 @@ class UnitreeSdk2Bridge:
 
             self.low_state_puber.Write(self.low_state)
             for hand in self.hands:
-                hand.publish_state(self.mj_data.sensordata, self.num_motor)
-
-    def apply_hand_controls(self):
-        now = time.monotonic()
-        for hand in self.hands:
-            hand.apply_control(self.mj_data, self.num_motor, now)
+                hand.publish_state(sensors, self.num_motor)
 
     def PublishHighState(self):
 
@@ -419,29 +441,34 @@ class UnitreeSdk2Bridge:
 
 
 class Dex3Hand:
-    def __init__(self, side, start, angles):
-        self.motors = slice(start, start + len(FINGER_ORDER))
+    def __init__(self, side, motors, angles, kp, kd, qpos, dofs):
+        self.side = side
+        self.motors = motors
         self.angles = np.asarray(angles)
+        self.kp, self.kd = kp, kd
+        self.qpos, self.dofs = qpos, dofs
         self.command = None
+
+    def start_dds(self):
         self.state = unitree_hg_msg_dds__HandState_()
-        self.publisher = ChannelPublisher(f"rt/dex3/{side}/state", HandState_)
+        self.publisher = ChannelPublisher(f"rt/dex3/{self.side}/state", HandState_)
         self.publisher.Init()
-        self.subscriber = ChannelSubscriber(f"rt/dex3/{side}/cmd", HandCmd_)
+        self.subscriber = ChannelSubscriber(f"rt/dex3/{self.side}/cmd", HandCmd_)
         self.subscriber.Init(self.receive_command, 10)
 
-    def receive_command(self, message):
+    def receive_command(self, message, *, now=None):
         if len(message.motor_cmd) == len(FINGER_ORDER):
-            self.command = (time.monotonic(), message.motor_cmd)
+            self.command = (time.monotonic() if now is None else now, message.motor_cmd)
 
-    def apply_control(self, data, num_motor, now):
-        start, stop = self.motors.start, self.motors.stop
-        q = data.sensordata[self.motors]
-        dq = data.sensordata[start + num_motor:stop + num_motor]
+    def apply_control(self, data, now):
+        # mj_step leaves joint sensors at the state before integration.
+        q = data.qpos[self.qpos]
+        dq = data.qvel[self.dofs]
         command = self.command
         if command is None or now - command[0] >= HAND_COMMAND_TIMEOUT:
-            data.ctrl[self.motors] = HAND_KP * (self.angles - q) - HAND_KD * dq
+            data.ctrl[self.motors] = self.kp * (self.angles - q) - self.kd * dq
             return
-        for index, (motor, position, velocity) in enumerate(zip(command[1], q, dq), start):
+        for index, (motor, position, velocity) in enumerate(zip(command[1], q, dq), self.motors.start):
             data.ctrl[index] = motor.tau + motor.kp * (motor.q - position) + motor.kd * (motor.dq - velocity)
 
     def publish_state(self, sensors, num_motor):

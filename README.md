@@ -55,8 +55,10 @@ Start the installed simulation with `ros2 launch g1_sim g1_sim.launch.py`. The F
 ### Dex3 simulation
 
 The default `scene:=dex3` runs the G1 with Dex3 hands on a plain floor.
-Use `scene:=zip_tie` to add the bimanually welded tie or `scene:=legacy`
-for the original rubber-hand scene with objects and terrain.
+Use `scene:=zip_tie` to start with the Dex3 fingers pinching the head on the
+left and the strip 10 cm from the free tip on the right. Set
+`grasp_assist:=true` to enable the optional welds for this scene. Select
+`scene:=legacy` for the original rubber-hand scene with objects and terrain.
 
 Each side uses `rt/dex3/<side>/cmd` and `rt/dex3/<side>/state`, where
 `<side>` is `left` or `right`. DDS slots 0–6 are `thumb_0`, `thumb_1`,
@@ -71,12 +73,13 @@ robot stack and ground-control station separately.
 
 ```bash
 ros2 launch g1_bringup g1_tpik.launch.py scene:=zip_tie
-ros2 launch g1_bringup g1_gcs.launch.py
+ros2 launch g1_bringup g1_gcs.launch.py scene:=zip_tie
 ```
 
 The GCS opens RViz, interactive hand targets, and joystick teleop. RB + Y toggles
 TPIK. RB + D-pad left/right enables and selects a hand, and LB + D-pad left/right
-disables it. The sticks command XYZ and yaw. Hold LB for roll and pitch.
+disables it. RT closes and LT opens the selected hand. The sticks command XYZ
+and yaw. Hold LB for roll and pitch.
 See the [G1 teleop button map](src/g1_teleop/README.md) and
 [zip tie asset and offline check instructions](src/g1_bringup/README.md#bimanual-zip-tie-and-ground-control-station).
 

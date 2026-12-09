@@ -15,6 +15,7 @@ def generate_launch_description():
         DeclareLaunchArgument('rviz', default_value='true'),
         DeclareLaunchArgument('markers', default_value='true'),
         DeclareLaunchArgument('teleop', default_value='true'),
+        DeclareLaunchArgument('scene', default_value='dex3', choices=['dex3', 'zip_tie', 'legacy']),
         DeclareLaunchArgument('joy_device', default_value='0'),
         Node(
             package='rviz2', executable='rviz2',
@@ -45,7 +46,7 @@ def generate_launch_description():
             package='g1_teleop', executable='g1_teleop',
             parameters=[PathJoinSubstitution([
                 FindPackageShare('g1_teleop'), 'config', 'g1_teleop.yaml',
-            ])],
+            ]), {'scene': LaunchConfiguration('scene')}],
             condition=teleop, output='screen',
         ),
     ])

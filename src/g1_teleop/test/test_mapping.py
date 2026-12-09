@@ -48,3 +48,34 @@ def test_remapping_and_invalid_axes():
                          linear_gain=0.4)
     assert mapping.ingest([0.5, nan], [], 0.) == Edges()
     assert mapping.velocity(0.) == (0.2, 0., 0., 0., 0., 0.)
+
+
+def test_triggers_follow_cirtesub_layout_and_joy_timeout():
+    mapping = JoyMapping()
+    mapping.ingest([0., 0., 1., 0., 0., 1.], [], 1.)
+    assert mapping.hand_velocity(1.) == 0.
+    mapping.ingest([0., 0., 1., 0., 0., -1.], [], 2.)
+    assert mapping.hand_velocity(2.) == 1.
+    assert mapping.hand_velocity(2.5) == 0.
+    mapping.ingest([0., 0., 0., 0., 0., 1.], [], 3.)
+    assert mapping.hand_velocity(3.) == -0.5
+    mapping.ingest([0., 0., -1.], [], 4.)
+    assert mapping.hand_velocity(4.) == 0.
+
+
+def test_hand_closure_starts_at_grasp_and_holds_after_trigger_use():
+    from g1_teleop.mapping import HandClosure
+
+    hand = HandClosure([0.] * 7, list(range(7)), 1.)
+    other = HandClosure([0.] * 7, list(range(7)), 1.)
+    assert not hand.commanded
+    hand.advance(-0.25)
+    assert hand.commanded
+    assert hand.positions() == [0.75 * joint for joint in range(7)]
+    hand.advance(0.)
+    assert hand.closure == 0.75
+    assert not other.commanded
+    hand.advance(-2.)
+    assert hand.positions() == [0.] * 7
+    hand.advance(2.)
+    assert hand.positions() == list(range(7))
