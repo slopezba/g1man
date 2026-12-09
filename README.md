@@ -56,8 +56,8 @@ Start the installed simulation with `ros2 launch g1_sim g1_sim.launch.py`. The F
 
 The default `scene:=dex3` runs the G1 with Dex3 hands on a plain floor.
 Use `scene:=zip_tie` to start with the Dex3 fingers pinching the head on the
-left and the strip 10 cm from the free tip on the right. Set
-`grasp_assist:=true` to enable the optional welds for this scene. Select
+left across the support's 25 mm Z faces and the strip 15 cm from the free tip
+on the right. Set `grasp_assist:=true` to enable the optional welds. Select
 `scene:=legacy` for the original rubber-hand scene with objects and terrain.
 
 Each side uses `rt/dex3/<side>/cmd` and `rt/dex3/<side>/state`, where
@@ -76,10 +76,10 @@ ros2 launch g1_bringup g1_tpik.launch.py scene:=zip_tie
 ros2 launch g1_bringup g1_gcs.launch.py scene:=zip_tie
 ```
 
-The GCS starts RViz, interactive hand targets, joystick teleop, and Controller
-Manager rqt for `/controller_manager`. Set `rqt_controller_manager:=false` to
-disable that window. The task-priority rqt panel is skipped until it supports
-the G1 profile. Set `task_priority_rqt:=false` to suppress the skip notice.
+The GCS starts RViz, interactive hand targets, and joystick teleop. With a
+display, it also opens Controller Manager for `/controller_manager` and the
+Task Priority panel for the G1 controller. Use `rqt_controller_manager:=false`
+or `task_priority_rqt:=false` to disable either window.
 
 RB + Y toggles TPIK. RB + D-pad left/right enables and selects a hand, and
 LB + D-pad left/right disables it. RT closes and LT opens the selected hand.

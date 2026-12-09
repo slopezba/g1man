@@ -20,12 +20,12 @@ HAND_ANGLES = LEFT_HAND_ANGLES + tuple(-angle for angle in LEFT_HAND_ANGLES)
 HAND_KP = 1.0
 HAND_KD = 0.04
 
-# The left thumb opposes the index and middle fingers across the 35 mm
-# support axis. The right finger pads oppose each other across the strip.
-GRASP_POSE_LEFT = (0.23416575, 0.95284408, 0.87416599, -1.37174174,
-                   -0.42539162, -0.93753263, -1.32324975)
-GRASP_POSE_RIGHT = (0.00786357, -0.65332496, -1.03365272, 1.01626242,
-                    0.32988375, 0.73714142, 1.66365481)
+# The left thumb opposes the index and middle fingers across the support's
+# 25 mm Z faces. The right pads oppose each other across the strip thickness.
+GRASP_POSE_LEFT = (-0.18695814, 1.04719755, 0.94719369, -0.14226136,
+                   -1.32679801, -0.86516510, -0.00000141)
+GRASP_POSE_RIGHT = (-0.26806372, -0.26002416, -1.53996340, 0.29412204,
+                    1.74532925, 0.00390246, 1.74532925)
 GRASP_ANGLES = GRASP_POSE_LEFT + GRASP_POSE_RIGHT
 GRASP_KP = 8.0
 GRASP_KD = 0.1

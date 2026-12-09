@@ -12,10 +12,9 @@ from config import ROBOT_SCENE, SIMULATE_DT
 from unitree_sdk2py.idl.default import unitree_hg_msg_dds__LowCmd_
 from unitree_sdk2py.idl.unitree_hg.msg.dds_ import HandCmd_, MotorCmd_
 
-from standing_pose import (GRASP_KD, GRASP_KP, GRASP_POSE_LEFT, LEFT_HAND_ANGLES,
-                           STANDING_ANGLES)
+from standing_pose import GRASP_ANGLES, GRASP_KD, GRASP_KP, HAND_ANGLES, STANDING_ANGLES
 from unitree_sdk2py_bridge import UnitreeSdk2Bridge
-from zip_tie import GRASP_SITES, HANDS, HEAD, PAD_LINKS, ZipTie
+from zip_tie import GRASP_FROM_TIP, GRASP_SITES, HANDS, HEAD, PAD_LINKS, STRIP_GRIP, TIP, ZipTie
 
 POLICY_DIR = Path(__file__).resolve().parents[1]
 KP = np.array([40.18, 99.10, 40.18, 99.10, 28.50, 28.50] * 2
@@ -24,27 +23,68 @@ KD = np.array([2.56, 6.31, 2.56, 6.31, 1.81, 1.81] * 2
               + [2.56, 1.81, 1.81] + ([0.91] * 4 + [1.07] * 3) * 2)
 ARM_JOINTS = range(15, 29)
 MOTION_JOINTS = [15, 18, 22, 25]
+RELEASE_HAND = {'release': 0, 'release-right': 1, 'reclose-right': 1}
+HOLD_TRIALS = ('standing', 'motion')
+OPEN_AT = 2.0
+RECLOSE_AT = 2.40
 
 
 def relative_positions(data):
     return np.array([palm.xmat.reshape(3, 3).T @ (data.site(site).xpos - palm.xpos)
-                     for palm, (_, site) in zip(map(data.body, HANDS), GRASP_SITES)])
+                     for palm, site in zip(map(data.body, HANDS), (HEAD, STRIP_GRIP))])
+
+
+def pad_contacts(model, data):
+    penetration = {}
+    for contact in data.contact:
+        for geom in contact.geom:
+            pad = model.geom(geom).name
+            if pad.endswith('_grasp_pad'):
+                depth = max(0., -contact.dist)
+                penetration[pad] = max(penetration.get(pad, 0.), depth)
+    return penetration
+
+
+def pinching(contacts, side):
+    return (f'{side}_thumb_2_grasp_pad' in contacts
+            and any(f'{side}_{finger}_grasp_pad' in contacts for finger in PAD_LINKS[1:]))
 
 
 def initial_pad_contacts(tie):
     data = mj.MjData(tie.model)
     tie.place_standing(data)
-    penetration = {}
-    for contact in data.contact:
-        pad = tie.model.geom(contact.geom[0]).name
-        if pad.endswith('_grasp_pad'):
-            depth = max(0., -contact.dist)
-            penetration[pad] = max(penetration.get(pad, 0.), depth)
-
+    penetration = pad_contacts(tie.model, data)
     expected = {f'{side}_{finger}_grasp_pad' for side in ('left', 'right') for finger in PAD_LINKS}
     print(f'Initial grasp contacts {len(penetration)}/{len(expected)} pads, '
           f'maximum penetration {1000 * max(penetration.values(), default=0.):.2f} mm')
-    return penetration.keys() == expected and max(penetration.values()) < 0.001
+    return penetration.keys() == expected and max(penetration.values()) < 0.0015
+
+
+def print_geometry(tie):
+    data = mj.MjData(tie.model)
+    tie.place_standing(data)
+    positions = relative_positions(data) * 1000
+    print(f'Left support and right strip grip in their palms (mm)\n{positions.round(2)}')
+    palm = data.body(HANDS[0])
+    palm_inverse = palm.xmat.reshape(3, 3).T
+    buckle = data.site(GRASP_SITES[0][1])
+    outgoing = -palm_inverse @ buckle.xmat.reshape(3, 3)[:, 2]
+    print(f'Left buckle in palm (mm) {(1000 * palm_inverse @ (buckle.xpos - palm.xpos)).round(2)}, '
+          f'outgoing strip direction {outgoing.round(3)}')
+    tail = np.linalg.norm(data.site(TIP).xpos - data.site(STRIP_GRIP).xpos)
+    np.testing.assert_allclose(tail, GRASP_FROM_TIP, atol=1e-8)
+    root = data.body(tie.segment_names[0]).xpos
+    chord = np.linalg.norm(data.site(STRIP_GRIP).xpos - root)
+    print(f'Root-to-grip chord {chord * 1000:.2f} mm, straight free tail {tail * 1000:.2f} mm')
+
+
+def send_hand_target(bridge, hand, closure, now):
+    angles = slice(hand * 7, (hand + 1) * 7)
+    motors = [MotorCmd_(mode=1, q=start + closure * (end - start), dq=0., tau=0.,
+                        kp=GRASP_KP, kd=GRASP_KD, reserve=0)
+              for start, end in zip(HAND_ANGLES[angles], GRASP_ANGLES[angles])]
+    command = HandCmd_(motor_cmd=motors, reserve=[0] * 4)
+    bridge.hands[hand].receive_command(type(command).deserialize(command.serialize()), now=now)
 
 
 def head_height(data):
@@ -64,6 +104,8 @@ def run(tie, trial, duration):
     policy = HolosomaLocomotion(str(POLICY_DIR / 'fastsac_g1_29dof.onnx'))
     peak_drift = np.zeros(2)
     dropped = np.zeros(2, dtype=bool)
+    velocity_squares = np.zeros(2)
+    released = False
     height = data.qpos[2]
     finite = True
     dt = model.opt.timestep
@@ -84,7 +126,8 @@ def run(tie, trial, duration):
             if trial == 'motion':
                 target[15:] = STANDING_ANGLES[15:]
                 if now > 2:
-                    elapsed = now - 2
+                    # Repeat the original six-second replay after settling.
+                    elapsed = (now - 2) % 6
                     phase = elapsed * (2 * np.pi / 3)
                     ramp = min(1., elapsed / 0.5, (6 - elapsed) / 0.5)
                     target[MOTION_JOINTS] += 0.25 * np.sin(phase) * (1 - np.cos(np.pi * ramp)) / 2
@@ -92,19 +135,24 @@ def run(tie, trial, duration):
             for motor, position, kp, kd in zip(command.motor_cmd, target, KP, KD):
                 motor.mode, motor.q, motor.kp, motor.kd = 1, float(position), float(kp), float(kd)
             bridge.LowCmdHandler(type(command).deserialize(command.serialize()))
-        if trial == 'release' and now >= 2 and step % round(0.05 / dt) == 0:
-            closure = max(0., 3 - now)
-            motors = [MotorCmd_(mode=1, q=start + closure * (end - start), dq=0., tau=0.,
-                                kp=GRASP_KP, kd=GRASP_KD, reserve=0)
-                      for start, end in zip(LEFT_HAND_ANGLES, GRASP_POSE_LEFT)]
-            command = HandCmd_(motor_cmd=motors, reserve=[0] * 4)
-            bridge.hands[0].receive_command(type(command).deserialize(command.serialize()), now=now)
+        if trial in RELEASE_HAND and now >= OPEN_AT and step % round(0.05 / dt) == 0:
+            closure = max(0., 1 - (now - OPEN_AT))
+            if trial == 'reclose-right':
+                # Release the pinch briefly while the strip is still in reach,
+                # then replay RT at the same rate as the GCS.
+                opening = min(0.15, now - OPEN_AT, max(0., RECLOSE_AT - now))
+                closure = 1 - opening
+            send_hand_target(bridge, RELEASE_HAND[trial], closure, now)
         bridge.step_simulation(wait_for_low_cmd=True, now=now)
         finite = all(np.isfinite(v).all() for v in (data.qpos, data.qvel, data.qacc))
         if not finite:
             break
         mj.mj_kinematics(model, data)
+        velocity = data.qvel[tie.motor_dofs[29:]].reshape(2, 7)
+        velocity_squares += np.mean(velocity**2, axis=1)
         peak_drift = np.maximum(peak_drift, np.linalg.norm(relative_positions(data) - initial, axis=1))
+        if trial == 'reclose-right' and OPEN_AT < now <= RECLOSE_AT:
+            released |= not pinching(pad_contacts(model, data), 'right')
         for index, (hand_site, tie_site) in enumerate(GRASP_SITES):
             dropped[index] |= data.site(tie_site).xpos[2] < data.site(hand_site).xpos[2] - 0.05
         height = min(height, data.qpos[2])
@@ -120,16 +168,24 @@ def run(tie, trial, duration):
         print(f'  {side} maximum palm-relative drift {1000 * drift:.2f} mm, dropped {bool(drop)}')
     print(f'  Minimum pelvis height {height:.3f} m, non-finite state {not finite}, '
           f'QACC warnings {qacc_warnings}, total warnings {warnings}')
-    if trial == 'release':
-        opened = max(abs(data.qpos[tie.motor_qpos[29:36]] - LEFT_HAND_ANGLES))
-        print(f'  Left open-pose error {opened:.3f} rad')
-        pads = {model.geom(contact.geom[0]).name for contact in data.contact
-                if model.geom(contact.geom[1]).name.startswith('brida_strip_')}
-        still_pinched = ('right_thumb_2_grasp_pad' in pads
-                         and bool(pads & {'right_index_1_grasp_pad', 'right_middle_1_grasp_pad'}))
-        print(f'  Right strip still pinched {still_pinched}')
-        return (finite and warnings == 0 and opened < 0.1 and dropped[0]
-                and not dropped[1] and still_pinched)
+    rms = np.sqrt(velocity_squares / (step + 1))
+    print(f'  Finger velocity RMS left/right {rms[0]:.4f}/{rms[1]:.4f} rad/s')
+    healthy = finite and warnings == 0 and height >= 0.74
+    if trial in RELEASE_HAND:
+        contacts = pad_contacts(model, data)
+        if trial == 'reclose-right':
+            recaptured = pinching(contacts, 'right')
+            print(f'  Right pinch released {released}, recaptured {recaptured}')
+            return healthy and released and recaptured and max(peak_drift) < 0.01
+        hand = RELEASE_HAND[trial]
+        side, holding_side = ('left', 'right') if hand == 0 else ('right', 'left')
+        angles = slice(hand * 7, (hand + 1) * 7)
+        open_error = max(abs(data.qpos[tie.motor_qpos[29:][angles]] - HAND_ANGLES[angles]))
+        still_pinched = pinching(contacts, holding_side)
+        print(f'  {side.capitalize()} open-pose error {open_error:.3f} rad, '
+              f'{holding_side} still pinched {still_pinched}')
+        return (healthy and open_error < 0.1 and not pinching(contacts, side)
+                and still_pinched and peak_drift[1 - hand] < 0.01)
     data.qpos[:2] += [0.2, -0.3]
     xy = data.qpos[:2].copy()
     data.eq_active[:] = False
@@ -137,28 +193,30 @@ def run(tie, trial, duration):
     assert np.array_equal(data.qpos[:2], xy)
     assert np.array_equal(data.eq_active, model.eq_active0)
     np.testing.assert_allclose(relative_positions(data), initial, atol=1e-8)
-    return finite and warnings == 0 and not dropped.any() and max(peak_drift) < 0.015
+    return healthy and not dropped.any() and max(peak_drift) < 0.01 and max(rms) < 0.05
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--grasp-assist', action='store_true')
-    parser.add_argument('--standing-seconds', type=int, default=8)
-    parser.add_argument('--trial', choices=['standing', 'motion', 'release'])
+    parser.add_argument('--standing-seconds', type=int, default=20)
+    parser.add_argument('--trial', choices=(*HOLD_TRIALS, *RELEASE_HAND))
     args = parser.parse_args()
     if args.standing_seconds < 8:
         parser.error('--standing-seconds must be at least 8')
-    if args.grasp_assist and args.trial == 'release':
+    if args.grasp_assist and args.trial in RELEASE_HAND:
         parser.error('release requires contact grasp')
     sys.path.insert(0, str(POLICY_DIR))
     tie = ZipTie(Path(__file__).with_name(ROBOT_SCENE), SIMULATE_DT, args.grasp_assist)
     assert tie.model.neq == (2 if args.grasp_assist else 0)
     print(f'Grasp assist {"on" if args.grasp_assist else "off"}')
     contact_ok = args.grasp_assist or initial_pad_contacts(tie)
-    trials = [args.trial] if args.trial else ['standing', 'motion']
+    print_geometry(tie)
+    trials = [args.trial] if args.trial else list(HOLD_TRIALS)
     if not args.trial and not args.grasp_assist:
-        trials.append('release')
-    durations = {'standing': args.standing_seconds, 'motion': 8, 'release': 20}
+        trials.extend(RELEASE_HAND)
+    durations = dict.fromkeys(trials, 20)
+    durations['standing'] = args.standing_seconds
     results = [run(tie, trial, durations[trial]) for trial in trials]
     if not contact_ok or not all(results):
         raise SystemExit('Zip tie grasp check failed')

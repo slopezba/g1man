@@ -15,25 +15,29 @@ else:
 
 HEAD = 'brida_head'
 TIP = 'brida_tip'
+GRASP_FROM_TIP = 0.15  # m measured along the undeformed strip
 HANDS = ('left_hand_palm_link', 'right_hand_palm_link')
-HAND_OFFSETS = ((0.08995439, -0.05448840, -0.00897022),
-                (0.09165166, 0.05454300, 0.00159713))
-ARC_ROLL = 0.18098793
+# Support center in the left palm and strip grip in the right palm, in metres.
+HAND_OFFSETS = ((0.12096581, -0.03605042, 0.00744284),
+                (0.08992915, 0.03623357, 0.01669962))
+ARC_ROLL = -0.11379607
 # Capsule endpoints in distal link frames, in metres and in thumb/middle/index order.
 GRASP_PADS = (
     (
-        ((0.00261211, -0.04379686, 0.00068169), (0.002, -0.044, 0)),
-        ((0.03857006, 0.00343957, 0.01562439), (0.043, 0, 0)),
-        ((0.04503306, 0.00302739, -0.01726640), (0.043, 0, 0)),
+        ((0.00199542, -0.04861369, -0.00032895), (0.00219761, -0.04704097, -0.00010133)),
+        ((0.04183916, -0.00061438, 0.01214100), (0.04224546, -0.00039935, 0.00789165)),
+        ((0.03389359, 0.00886388, -0.02574819), (0.03726819, 0.00568340, -0.01683514)),
     ),
     (
-        ((0.00104812, 0.04833356, -0.00504559), (-0.00990523, 0.05926680, -0.02269475)),
-        ((0.03853862, 0.00144571, 0.01900428), (0.04255235, -0.00123569, 0.01463229)),
-        ((0.03986805, -0.00780663, -0.02048661), (0.03964738, -0.01366568, -0.02551064)),
+        ((0.00268207, 0.05620567, 0.00023022), (-0.00220126, 0.05664327, -0.00322834)),
+        ((0.04091687, 0.00202614, 0.02733938), (0.04398843, -0.00221539, 0.02441107)),
+        ((0.04504545, 0.01411320, -0.02222067), (0.04088858, 0.01729838, -0.01929236)),
     ),
 )
 PAD_LINKS = ('thumb_2', 'middle_1', 'index_1')
-GRASP_SITES = (('brida_left_hand', HEAD), ('brida_right_hand', 'brida_grip'))
+HEAD_GRIP = 'brida_head_grip'
+STRIP_GRIP = 'brida_grip'
+GRASP_SITES = (('brida_left_hand', HEAD_GRIP), ('brida_right_hand', STRIP_GRIP))
 # Nominal normal preload on the strip, split between the opposing pads.
 STRIP_PRELOAD = 6.0  # N on each side of the strip
 GRASP_JOINT_DAMPING = 0.63  # N m s/rad
@@ -139,11 +143,12 @@ class ZipTie:
         asset = json.loads((directory / 'asset.json').read_text())
         segments = asset['segments']
         length = asset['length'] / len(segments)
-        grip_distance = asset['length'] - 0.10
+        grip_distance = asset['length'] - GRASP_FROM_TIP
         grip_index = int(grip_distance / length)
         grip_offset = grip_distance - grip_index * length
         head_origin = np.array(asset['support']['origin'])
         root_offset = np.array(asset['root']) - head_origin
+        self.head_grip_offset = np.array(asset['head']['origin']) - head_origin
 
         spec = mj.MjSpec.from_file(str(scene_path))
         spec.option.timestep = timestep
@@ -155,15 +160,15 @@ class ZipTie:
                 body = body.parent
             if body.name == 'world' and geom.conaffinity:
                 geom.conaffinity |= 2
+        for name in HAND_JOINT_NAMES:
+            spec.joint(name).damping[0] = GRASP_JOINT_DAMPING
         if not grasp_assist:
             # Coupled friction better represents the combined sliding and
             # twisting loads on the thin strip as the hands change direction.
             spec.option.cone = mj.mjtCone.mjCONE_ELLIPTIC
             spec.option.noslip_iterations = 25
-            for name in HAND_JOINT_NAMES:
-                spec.joint(name).damping[0] = GRASP_JOINT_DAMPING
-            # The right pad contact needs torsional and rolling resistance
-            # while the strip straightens under the released support.
+            # The right pads resist twisting and rolling when the released
+            # support hangs from the strip.
             pad_friction = ([1.6, 0.008, 0.0005], [2.0, 0.16, 0.012])
             for side, pads, friction in zip(('left', 'right'), GRASP_PADS, pad_friction):
                 for finger, (center, anchor) in zip(PAD_LINKS, pads):
@@ -179,6 +184,7 @@ class ZipTie:
         head = spec.worldbody.add_body(name=HEAD)
         head.add_freejoint(name='brida_free')
         head.add_site(name=HEAD, rgba=[0, 0, 0, 0])
+        head.add_site(name=HEAD_GRIP, pos=self.head_grip_offset, rgba=[0, 0, 0, 0])
         # Stonefish's rigid compound includes the red support and the portion
         # of the white tie above the first flexible joint.
         add_meshes(spec, head, directory, HEAD, asset['support'], head_origin, (1, 0, 0))
@@ -214,7 +220,7 @@ class ZipTie:
                 )
             add_meshes(spec, body, directory, name, entry, joint, white)
             if index == grip_index:
-                body.add_site(name='brida_grip', pos=[0, 0, -grip_offset], rgba=[0, 0, 0, 0])
+                body.add_site(name=STRIP_GRIP, pos=[0, 0, -grip_offset], rgba=[0, 0, 0, 0])
             if index == len(segments) - 1:
                 body.add_site(name=TIP, pos=[0, 0, -length], rgba=[0, 0, 0, 0])
             parent, previous = body, joint
@@ -232,12 +238,19 @@ class ZipTie:
         )
         data.joint('brida_free').qpos[:] = [*left, *quaternion(rotation)]
         for name, angle in zip(self.segment_names, self.angles):
-            data.joint(f'{name}_0').qpos[0] = angle
+            joint = f'{name}_0'
+            data.joint(joint).qpos[0] = angle
+            # The loaded arc is the strip's rest shape. Contact preload is
+            # supplied separately by the right fingers.
+            spec.joint(joint).springref = angle
         mj.mj_forward(model, data)
-        for palm, offset, (hand_site, tie_site) in zip(palms, HAND_OFFSETS, GRASP_SITES):
-            orientation = palm.xmat.reshape(3, 3).T @ data.site(tie_site).xmat.reshape(3, 3)
+        for palm, (hand_site, tie_site) in zip(palms, GRASP_SITES):
+            attached = data.site(tie_site)
+            palm_inverse = palm.xmat.reshape(3, 3).T
+            offset = palm_inverse @ (attached.xpos - palm.xpos)
+            orientation = palm_inverse @ attached.xmat.reshape(3, 3)
             spec.body(palm.name).add_site(name=hand_site, pos=offset, quat=quaternion(orientation),
-                                     rgba=[0, 0, 0, 0])
+                                          rgba=[0, 0, 0, 0])
             if grasp_assist:
                 spec.add_equality(name=f'{hand_site}_weld', type=mj.mjtEq.mjEQ_WELD,
                                   objtype=mj.mjtObj.mjOBJ_SITE, name1=hand_site, name2=tie_site,
@@ -272,7 +285,9 @@ class ZipTie:
         data.eq_active[:] = self.model.eq_active0
         mj.mj_kinematics(self.model, data)
         site = data.site(GRASP_SITES[0][0])
-        data.joint('brida_free').qpos[:] = [*site.xpos, *quaternion(site.xmat)]
+        rotation = site.xmat.reshape(3, 3)
+        head_center = site.xpos - rotation @ self.head_grip_offset
+        data.joint('brida_free').qpos[:] = [*head_center, *quaternion(rotation)]
         for name, angle in zip(self.segment_names, self.angles):
             data.joint(f'{name}_0').qpos[0] = angle
             for axis in (1, 2):

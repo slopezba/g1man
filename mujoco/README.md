@@ -46,7 +46,7 @@ To start MuJoCo and the policy directly from the repository root, run `python3 m
 
 Use `scene:=dex3` (the default) for the G1 with Dex3 hands on a plain floor.
 `scene:=zip_tie` starts with the left Dex3 fingers pinching the head and the
-right fingers pinching the strip 10 cm from the free tip. Set
+right fingers pinching the strip 15 cm from the free tip. Set
 `grasp_assist:=true` (direct simulator flag `--grasp-assist`) to enable
 optional grip welds. `scene:=legacy` selects the rubber-hand robot with the
 original objects and terrain. The direct simulator takes the same scene names
@@ -57,7 +57,43 @@ metre scale. The rigid head assembly includes the 25 × 35 × 25 mm red
 support and the white buckle and strip inside it. The assembled tie measures
 618.14 mm when straight, including 593.14 mm of flexible strip in 24 segments.
 The collision meshes are the Stonefish convex hulls, with density 1140 kg/m³.
-The left thumb and opposing fingers pinch across the 35 mm support axis.
+The grip distance is measured along the undeformed strip. The grip falls
+22.999 mm into the 18th segment, leaving a 150 mm free tail at reset.
+`/g1/brida/tip_pose` follows the material tip (`brida_tip`), at the end of
+the 24th segment.
+
+### Mapping the CIRTESUB pinch
+
+The Stonefish extension in `cirtesub_cirtesu_zip_tie_pbd_bimanual_insertion.scn`
+positions the white head origin at
+`[77, 0, 9]` mm in the left Alpha palm (`rs1_124L`). Its scene uses
+`Rz(3.139475) Ry(-0.006674) Rx(0.307295)` from the asset to the palm. The
+Alpha jaws pivot about palm Y and close across palm Z, which is almost asset Z
+(`[0.007, 0.302, 0.953]` in asset coordinates). This places the support's
+25 mm Z faces between the jaws. The white buckle origin is at
+`[0.028, -12.998, -3.722]` mm relative to the red support center. The strip
+leaves the support's negative Z face near its negative Y edge and points
+toward the right hand, approximately `[-0.007, -0.302, -0.953]` in the Alpha
+palm, transverse to the forearm's X axis. The CIRTESUB right jaw holds the
+strip by its broad faces, with 100 mm continuing past the grip.
+
+On the G1, the left thumb pad is on the support's positive Z face and the
+index and middle pads are on its negative Z face. Those two pads leave
+clearance where the strip exits between them, toward the right hand. The
+Dex3's three pads oppose each other on an oblique axis. The strip leaves
+mostly along negative palm Y, with unit direction `[0.275, -0.856, -0.438]`.
+The support center and buckle origin in the left palm are
+`[120.97, -36.05, 7.44]` mm and `[114.43, -45.87, 14.05]` mm,
+respectively. `brida_head_grip` identifies the same buckle origin used in
+Stonefish. `brida_head` remains at the red support center for the pose and
+marker. The right thumb opposes the index and middle pads across the strip's
+1.5 mm thickness, with the grip at `[89.95, 36.23, 16.71]` mm in its palm.
+
+The fitted arc from the strip root to the right grip is 443.14 mm long with
+a 391.41 mm chord. Its fitted hinge angles are the spring rest angles, so the
+strip starts without elastic preload. The right pads retain the 6 N nominal
+contact preload per side. Run `python3 mujoco/simulator/check_zip_tie.py` from
+the sourced workspace to replay the 20-second holds and release checks.
 
 `rt/lowcmd` and `rt/lowstate` use the 29 body motors at indices 0–28.
 Each Dex3 hand subscribes to `rt/dex3/<side>/cmd` (`HandCmd_`) and publishes

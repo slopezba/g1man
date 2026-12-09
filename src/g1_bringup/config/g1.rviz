@@ -6,7 +6,7 @@ Panels:
       Expanded:
         - /TF1/Frames1
       Splitter Ratio: 0.5382353067398071
-    Tree Height: 322
+    Tree Height: 667
 Visualization Manager:
   Class: ""
   Displays:
@@ -60,38 +60,46 @@ Visualization Manager:
           Show Axes: false
           Show Trail: false
           Value: true
-        left_foot_line_contact_lower:
+        left_hand_index_0_link:
           Alpha: 1
           Show Axes: false
           Show Trail: false
-        left_foot_line_contact_upper:
+          Value: true
+        left_hand_index_1_link:
           Alpha: 1
           Show Axes: false
           Show Trail: false
-        left_foot_lower_left:
+          Value: true
+        left_hand_middle_0_link:
           Alpha: 1
           Show Axes: false
           Show Trail: false
-        left_foot_lower_right:
+          Value: true
+        left_hand_middle_1_link:
           Alpha: 1
           Show Axes: false
           Show Trail: false
-        left_foot_point_contact:
+          Value: true
+        left_hand_palm_link:
           Alpha: 1
           Show Axes: false
           Show Trail: false
-        left_foot_upper_left:
+          Value: true
+        left_hand_thumb_0_link:
           Alpha: 1
           Show Axes: false
           Show Trail: false
-        left_foot_upper_right:
+          Value: true
+        left_hand_thumb_1_link:
           Alpha: 1
           Show Axes: false
           Show Trail: false
-        left_hand_point_contact:
+          Value: true
+        left_hand_thumb_2_link:
           Alpha: 1
           Show Axes: false
           Show Trail: false
+          Value: true
         left_hip_pitch_link:
           Alpha: 1
           Show Axes: false
@@ -108,11 +116,6 @@ Visualization Manager:
           Show Trail: false
           Value: true
         left_knee_link:
-          Alpha: 1
-          Show Axes: false
-          Show Trail: false
-          Value: true
-        left_hand_palm_link:
           Alpha: 1
           Show Axes: false
           Show Trail: false
@@ -147,15 +150,6 @@ Visualization Manager:
           Show Axes: false
           Show Trail: false
           Value: true
-        lidar_link:
-          Alpha: 1
-          Show Axes: false
-          Show Trail: false
-          Value: true
-        livox_frame:
-          Alpha: 1
-          Show Axes: false
-          Show Trail: false
         logo_link:
           Alpha: 1
           Show Axes: false
@@ -190,38 +184,46 @@ Visualization Manager:
           Show Axes: false
           Show Trail: false
           Value: true
-        right_foot_line_contact_lower:
+        right_hand_index_0_link:
           Alpha: 1
           Show Axes: false
           Show Trail: false
-        right_foot_line_contact_upper:
+          Value: true
+        right_hand_index_1_link:
           Alpha: 1
           Show Axes: false
           Show Trail: false
-        right_foot_lower_left:
+          Value: true
+        right_hand_middle_0_link:
           Alpha: 1
           Show Axes: false
           Show Trail: false
-        right_foot_lower_right:
+          Value: true
+        right_hand_middle_1_link:
           Alpha: 1
           Show Axes: false
           Show Trail: false
-        right_foot_point_contact:
+          Value: true
+        right_hand_palm_link:
           Alpha: 1
           Show Axes: false
           Show Trail: false
-        right_foot_upper_left:
+          Value: true
+        right_hand_thumb_0_link:
           Alpha: 1
           Show Axes: false
           Show Trail: false
-        right_foot_upper_right:
+          Value: true
+        right_hand_thumb_1_link:
           Alpha: 1
           Show Axes: false
           Show Trail: false
-        right_hand_point_contact:
+          Value: true
+        right_hand_thumb_2_link:
           Alpha: 1
           Show Axes: false
           Show Trail: false
+          Value: true
         right_hip_pitch_link:
           Alpha: 1
           Show Axes: false
@@ -238,11 +240,6 @@ Visualization Manager:
           Show Trail: false
           Value: true
         right_knee_link:
-          Alpha: 1
-          Show Axes: false
-          Show Trail: false
-          Value: true
-        right_hand_palm_link:
           Alpha: 1
           Show Axes: false
           Show Trail: false
@@ -319,21 +316,21 @@ Visualization Manager:
           Value: true
         left_elbow_link:
           Value: true
-        left_foot_line_contact_lower:
+        left_hand_index_0_link:
           Value: true
-        left_foot_line_contact_upper:
+        left_hand_index_1_link:
           Value: true
-        left_foot_lower_left:
+        left_hand_middle_0_link:
           Value: true
-        left_foot_lower_right:
+        left_hand_middle_1_link:
           Value: true
-        left_foot_point_contact:
+        left_hand_palm_link:
           Value: true
-        left_foot_upper_left:
+        left_hand_thumb_0_link:
           Value: true
-        left_foot_upper_right:
+        left_hand_thumb_1_link:
           Value: true
-        left_hand_point_contact:
+        left_hand_thumb_2_link:
           Value: true
         left_hip_pitch_link:
           Value: true
@@ -342,8 +339,6 @@ Visualization Manager:
         left_hip_yaw_link:
           Value: true
         left_knee_link:
-          Value: true
-        left_hand_palm_link:
           Value: true
         left_shoulder_pitch_link:
           Value: true
@@ -356,10 +351,6 @@ Visualization Manager:
         left_wrist_roll_link:
           Value: true
         left_wrist_yaw_link:
-          Value: true
-        lidar_link:
-          Value: true
-        livox_frame:
           Value: true
         logo_link:
           Value: true
@@ -375,21 +366,21 @@ Visualization Manager:
           Value: true
         right_elbow_link:
           Value: true
-        right_foot_line_contact_lower:
+        right_hand_index_0_link:
           Value: true
-        right_foot_line_contact_upper:
+        right_hand_index_1_link:
           Value: true
-        right_foot_lower_left:
+        right_hand_middle_0_link:
           Value: true
-        right_foot_lower_right:
+        right_hand_middle_1_link:
           Value: true
-        right_foot_point_contact:
+        right_hand_palm_link:
           Value: true
-        right_foot_upper_left:
+        right_hand_thumb_0_link:
           Value: true
-        right_foot_upper_right:
+        right_hand_thumb_1_link:
           Value: true
-        right_hand_point_contact:
+        right_hand_thumb_2_link:
           Value: true
         right_hip_pitch_link:
           Value: true
@@ -398,8 +389,6 @@ Visualization Manager:
         right_hip_yaw_link:
           Value: true
         right_knee_link:
-          Value: true
-        right_hand_palm_link:
           Value: true
         right_shoulder_pitch_link:
           Value: true
@@ -437,20 +426,7 @@ Visualization Manager:
                   left_knee_link:
                     left_ankle_pitch_link:
                       left_ankle_roll_link:
-                        left_foot_line_contact_lower:
-                          {}
-                        left_foot_line_contact_upper:
-                          {}
-                        left_foot_lower_left:
-                          {}
-                        left_foot_lower_right:
-                          {}
-                        left_foot_point_contact:
-                          {}
-                        left_foot_upper_left:
-                          {}
-                        left_foot_upper_right:
-                          {}
+                        {}
             pelvis_contour_link:
               {}
             right_hip_pitch_link:
@@ -459,28 +435,14 @@ Visualization Manager:
                   right_knee_link:
                     right_ankle_pitch_link:
                       right_ankle_roll_link:
-                        right_foot_line_contact_lower:
-                          {}
-                        right_foot_line_contact_upper:
-                          {}
-                        right_foot_lower_left:
-                          {}
-                        right_foot_lower_right:
-                          {}
-                        right_foot_point_contact:
-                          {}
-                        right_foot_upper_left:
-                          {}
-                        right_foot_upper_right:
-                          {}
+                        {}
             waist_yaw_link:
               waist_roll_link:
                 torso_link:
                   d435_link:
                     {}
                   head_link:
-                    lidar_link:
-                      {}
+                    {}
                   imu_in_torso:
                     {}
                   left_shoulder_pitch_link:
@@ -491,13 +453,20 @@ Visualization Manager:
                             left_wrist_pitch_link:
                               left_wrist_yaw_link:
                                 left_hand_palm_link:
-                                  left_hand_point_contact:
-                                    {}
+                                  left_hand_index_0_link:
+                                    left_hand_index_1_link:
+                                      {}
+                                  left_hand_middle_0_link:
+                                    left_hand_middle_1_link:
+                                      {}
+                                  left_hand_thumb_0_link:
+                                    left_hand_thumb_1_link:
+                                      left_hand_thumb_2_link:
+                                        {}
                   logo_link:
                     {}
                   mid360_link:
-                    livox_frame:
-                      {}
+                    {}
                   right_shoulder_pitch_link:
                     right_shoulder_roll_link:
                       right_shoulder_yaw_link:
@@ -506,8 +475,16 @@ Visualization Manager:
                             right_wrist_pitch_link:
                               right_wrist_yaw_link:
                                 right_hand_palm_link:
-                                  right_hand_point_contact:
-                                    {}
+                                  right_hand_index_0_link:
+                                    right_hand_index_1_link:
+                                      {}
+                                  right_hand_middle_0_link:
+                                    right_hand_middle_1_link:
+                                      {}
+                                  right_hand_thumb_0_link:
+                                    right_hand_thumb_1_link:
+                                      right_hand_thumb_2_link:
+                                        {}
       Update Interval: 0
       Value: true
     - Class: rviz_default_plugins/InteractiveMarkers
@@ -531,7 +508,13 @@ Visualization Manager:
     - Class: rviz_default_plugins/MarkerArray
       Enabled: true
       Name: Zip Tie
+      Namespaces:
+        brida: true
       Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Reliability Policy: Reliable
         Value: /g1/brida/markers
       Value: true
   Enabled: true
@@ -550,7 +533,7 @@ Visualization Manager:
   Views:
     Current:
       Class: rviz_default_plugins/Orbit
-      Distance: 1.1106758117675781
+      Distance: 1.366377353668213
       Enable Stereo Rendering:
         Stereo Eye Separation: 0.05999999865889549
         Stereo Focal Distance: 1
@@ -565,18 +548,18 @@ Visualization Manager:
       Invert Z Axis: false
       Name: Current View
       Near Clip Distance: 0.009999999776482582
-      Pitch: 0.7499996423721313
+      Pitch: 0.339999794960022
       Target Frame: <Fixed Frame>
       Value: Orbit (rviz_default_plugins)
-      Yaw: 0.4600051939487457
+      Yaw: 0.4150054156780243
     Saved: ~
 Window Geometry:
   Displays:
     collapsed: false
-  Height: 543
+  Height: 888
   Hide Left Dock: false
   Hide Right Dock: false
-  QMainWindow State: 000000ff00000000fd000000010000000000000156000001c5fc0200000001fb000000100044006900730070006c006100790073010000003d000001c5000000c900ffffff000001e1000001c500000004000000040000000800000008fc0000000100000002000000010000000a0054006f006f006c00730100000000ffffffff0000000000000000
-  Width: 829
-  X: 503
-  Y: 235
+  QMainWindow State: 000000ff00000000fd0000000100000000000001560000031efc0200000001fb000000100044006900730070006c006100790073010000003d0000031e000000c900ffffff000002b00000031e00000004000000040000000800000008fc0000000100000002000000010000000a0054006f006f006c00730100000000ffffffff0000000000000000
+  Width: 1036
+  X: 452
+  Y: 106

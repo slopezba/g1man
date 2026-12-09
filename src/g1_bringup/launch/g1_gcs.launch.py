@@ -1,9 +1,12 @@
+from pathlib import Path
+
+import yaml
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction
+from launch.actions import DeclareLaunchArgument, ExecuteProcess, IncludeLaunchDescription, OpaqueFunction
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.logging import get_logger
-from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
+from launch.substitutions import FindExecutable, LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
@@ -11,15 +14,41 @@ from launch_ros.substitutions import FindPackageShare
 
 def launch_rqt(context):
     log = get_logger('g1_gcs')
-    if IfCondition(LaunchConfiguration('task_priority_rqt')).evaluate(context):
-        log.info('Task Priority rqt skipped. The installed panel has no G1 robot profile.')
-    if not IfCondition(LaunchConfiguration('rqt_controller_manager')).evaluate(context):
+    task_panel = IfCondition(LaunchConfiguration('task_priority_rqt')).evaluate(context)
+    manager_panel = IfCondition(LaunchConfiguration('rqt_controller_manager')).evaluate(context)
+    if not (task_panel or manager_panel):
         return []
-    if not any(context.environment.get(name) for name in ('DISPLAY', 'WAYLAND_DISPLAY')):
-        log.info('Controller Manager rqt skipped because no display is available.')
+    offscreen = context.environment.get('QT_QPA_PLATFORM') in ('offscreen', 'minimal')
+    if not offscreen and not any(context.environment.get(name) for name in ('DISPLAY', 'WAYLAND_DISPLAY')):
+        log.info('rqt panels skipped because no display is available.')
         return []
-    return [Node(package='rqt_controller_manager', executable='rqt_controller_manager',
-                 name='rqt_controller_manager', output='screen')]
+    actions = []
+    if manager_panel:
+        actions.append(Node(package='rqt_controller_manager', executable='rqt_controller_manager',
+                            name='rqt_controller_manager', output='screen'))
+    if task_panel:
+        bringup = Path(FindPackageShare('g1_bringup').perform(context))
+        with (bringup / 'config' / 'g1_controllers.yaml').open(encoding='utf-8') as stream:
+            controller = yaml.safe_load(stream)['task_priority_controller']['ros__parameters']
+        # The unnamespaced panel already uses root services such as /list_tasks.
+        # Humble requires exact ROS remaps for the remaining Alpha endpoints.
+        endpoints = ['/task_priority_controller/get_parameters',
+                     '/task_priority_controller/set_parameters',
+                     '/task_priority/output']
+        endpoints.extend(f'/task_priority/tasks/{task}/{endpoint}'
+                         for task in controller['task_ids']
+                         for endpoint in ('state', 'target', 'joint_target'))
+        remaps = [arg for name in endpoints for arg in ('-r', f'/alpha/controller{name}:={name}')]
+        actions.append(ExecuteProcess(
+            cmd=[FindExecutable(name='rqt'), '--standalone',
+                 'task_priority_kinematic_control_rqt/TaskPriorityPanel', '--ros-args', *remaps],
+            additional_env={
+                'TASK_PRIORITY_RQT_ROBOT_NAMESPACE': '',
+                'TASK_PRIORITY_RQT_DESCRIPTION_PROFILE': '',
+            },
+            name='task_priority_rqt', output='screen',
+        ))
+    return actions
 
 
 def generate_launch_description():
@@ -32,7 +61,7 @@ def generate_launch_description():
         DeclareLaunchArgument('rqt_controller_manager', default_value='true',
                               description='Open the Controller Manager rqt when a display is available'),
         DeclareLaunchArgument('task_priority_rqt', default_value='true',
-                              description='Request the Task Priority panel, which requires a G1 profile'),
+                              description='Open the Task Priority rqt when a display is available'),
         DeclareLaunchArgument('scene', default_value='dex3', choices=['dex3', 'zip_tie', 'legacy']),
         DeclareLaunchArgument('joy_device', default_value='0'),
         Node(

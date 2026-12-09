@@ -92,7 +92,7 @@ ros2 launch g1_bringup g1_gcs.launch.py scene:=zip_tie
 ```
 
 The left Dex3 fingers pinch the zip tie head, and the right fingers pinch
-the strip 10 cm from its free tip. Set `grasp_assist:=true` on
+the strip 15 cm from its free tip. Set `grasp_assist:=true` on
 `g1_tpik.launch.py` to enable grip welds. RViz shows the tie, the robot and
 the two interactive targets. Use RB + Y to toggle TPIK, RB + D-pad
 left/right to select and enable a hand, and LB + D-pad left/right to disable
@@ -100,24 +100,19 @@ it. RT closes the selected hand and LT opens it. The sticks command XYZ and
 yaw, and LB + right stick commands roll and
 pitch. See the [G1 teleop README](../g1_teleop/README.md) for the full map.
 
-The GCS opens Controller Manager rqt when `DISPLAY` or `WAYLAND_DISPLAY` is
-available. Select `/controller_manager` in the window to manage the robot's
-controllers. Both rqt launch arguments default to `true`. Use
-`rqt_controller_manager:=false` to disable that window and
-`task_priority_rqt:=false` to suppress the Task Priority panel skip notice.
-For headless use, also pass `rviz:=false`.
+The GCS opens Controller Manager and Task Priority Control when a display is
+available. Use `rqt_controller_manager:=false` or `task_priority_rqt:=false`
+to disable either window. For headless use, also pass `rviz:=false`. An explicit
+`QT_QPA_PLATFORM=offscreen` allows Qt testing without a display.
 
-The installed Task Priority panel resolves its setup through
-`TASK_PRIORITY_RQT_ROBOT_NAMESPACE` and `TASK_PRIORITY_RQT_DESCRIPTION_PROFILE`.
-A robot namespace requires a matching bringup description. The empty namespace
-falls back to the Alpha setup with `/alpha/controller/task_priority_controller`,
-`/alpha/controller/task_priority/tasks` and
-`/alpha/controller/task_priority/output`, plus `base_link` and the
-`alpha_left/standard_jaws_tool` and `alpha_right/standard_jaws_tool` frames.
-The G1 uses `/task_priority_controller`, `/task_priority/tasks`,
-`/task_priority/output`, `torso_link`, and the two `*_hand_palm_link` frames.
-The Solver tab can change the node used for parameter requests. Task topics
-and arm frames still come from the profile, so the GCS skips the panel.
+Select `/controller_manager` in Controller Manager and activate
+`task_priority_controller` before using the task table. The table lists
+the five configured G1 tasks and supports enable, disable and reorder.
+The GCS launches the installed `task_priority_kinematic_control_rqt` plugin
+with its empty namespace and remaps its Alpha parameter, task and output
+endpoints to the G1 for this process. The table's services already use root
+names such as `/list_tasks`. The Cartesian planning tabs retain the Alpha
+frame defaults and have no G1 planning server.
 
 MuJoCo loads the meshes from the installed `cirtesub_stonefish` share. If the
 share lacks the assets, set `G1_ZIP_TIE_ASSET_DIR` to the source
@@ -136,12 +131,12 @@ backs off the preload. Elliptic contact friction handles sliding and twisting
 as the strip flexes between the hands.
 
 The offline check uses the simulator's bridge step and 5 ms timestep with
-FastSAC and no pelvis support. It measures palm-relative drift and drops during
-eight seconds of standing and a separate eight-second run with sinusoidal arm
-motion starting at two seconds. In the contact scene, it also checks whether
-the right hand retains the strip over a 20-second trial that opens the left
-hand. The standing trial prints the head height in the pelvis frame every two
-seconds.
+FastSAC and no pelvis support. It reports initial pad penetration, then
+measures palm-relative drift, finger velocity RMS, minimum pelvis height and
+MuJoCo warnings during 20 seconds each of standing and repeated arm motion.
+The contact trials open each hand while checking the opposite pinch, then
+replay RT after the right pads briefly release the strip. Each trial prints
+the head height in the pelvis frame every two seconds.
 
 ```bash
 python3 mujoco/simulator/check_zip_tie.py
