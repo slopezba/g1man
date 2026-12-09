@@ -21,7 +21,9 @@
   <exec_depend>rcl_interfaces</exec_depend>
   <exec_depend>rclpy</exec_depend>
   <exec_depend>robot_state_publisher</exec_depend>
+  <exec_depend>rqt_controller_manager</exec_depend>
   <exec_depend>rviz2</exec_depend>
+  <exec_depend>tf2_ros</exec_depend>
   <exec_depend>sura_msgs</exec_depend>
   <exec_depend>task_priority_kinematic_control</exec_depend>
   <exec_depend>unitree_hg</exec_depend>

@@ -5,7 +5,6 @@ import math
 
 import rclpy
 from geometry_msgs.msg import TransformStamped
-from rclpy.duration import Duration
 from rclpy.node import Node
 from rclpy.time import Time
 from tf2_ros import Buffer, TransformBroadcaster, TransformException, TransformListener
@@ -72,6 +71,7 @@ class WorldFramePublisher(Node):
         self.buffer = Buffer()
         self.listener = TransformListener(self.buffer, self)
         self.broadcaster = TransformBroadcaster(self)
+        self.last_stamp = None
         self.timer = self.create_timer(1.0 / rate, self.publish_world_transform)
 
     def publish_world_transform(self):
@@ -80,12 +80,17 @@ class WorldFramePublisher(Node):
                 self.root_frame,
                 self.anchor_frame,
                 Time(),
-                timeout=Duration(seconds=0.05),
             )
+            # Broadcast only new joint-state samples. Waiting in this callback
+            # would also block the listener in the single-threaded executor.
+            stamp = root_to_anchor.header.stamp
+            if (stamp.sec or stamp.nanosec) and stamp == self.last_stamp:
+                return
             world_to_root = inverse_transform(root_to_anchor)
             world_to_root.header.frame_id = self.world_frame
             world_to_root.child_frame_id = self.root_frame
             self.broadcaster.sendTransform(world_to_root)
+            self.last_stamp = world_to_root.header.stamp
         except (TransformException, ValueError) as error:
             self.get_logger().warn(
                 f'Waiting for {self.root_frame} -> {self.anchor_frame}: {error}',

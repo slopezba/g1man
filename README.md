@@ -76,10 +76,14 @@ ros2 launch g1_bringup g1_tpik.launch.py scene:=zip_tie
 ros2 launch g1_bringup g1_gcs.launch.py scene:=zip_tie
 ```
 
-The GCS opens RViz, interactive hand targets, and joystick teleop. RB + Y toggles
-TPIK. RB + D-pad left/right enables and selects a hand, and LB + D-pad left/right
-disables it. RT closes and LT opens the selected hand. The sticks command XYZ
-and yaw. Hold LB for roll and pitch.
+The GCS starts RViz, interactive hand targets, joystick teleop, and Controller
+Manager rqt for `/controller_manager`. Set `rqt_controller_manager:=false` to
+disable that window. The task-priority rqt panel is skipped until it supports
+the G1 profile. Set `task_priority_rqt:=false` to suppress the skip notice.
+
+RB + Y toggles TPIK. RB + D-pad left/right enables and selects a hand, and
+LB + D-pad left/right disables it. RT closes and LT opens the selected hand.
+The sticks command XYZ and yaw. Hold LB for roll and pitch.
 See the [G1 teleop button map](src/g1_teleop/README.md) and
 [zip tie asset and offline check instructions](src/g1_bringup/README.md#bimanual-zip-tie-and-ground-control-station).
 

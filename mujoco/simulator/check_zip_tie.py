@@ -59,7 +59,7 @@ def run(tie, trial, duration):
     data = mj.MjData(model)
     tie.place_standing(data)
     initial = relative_positions(data)
-    bridge = UnitreeSdk2Bridge(model, data, grasp=True, dds=False)
+    bridge = UnitreeSdk2Bridge(model, data, grasp=True, grasp_preload=tie.grasp_preload, dds=False)
     assert not bridge.step_simulation(wait_for_low_cmd=True)
     policy = HolosomaLocomotion(str(POLICY_DIR / 'fastsac_g1_29dof.onnx'))
     peak_drift = np.zeros(2)

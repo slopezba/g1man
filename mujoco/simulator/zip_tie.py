@@ -9,9 +9,9 @@ import mujoco as mj
 import numpy as np
 
 if __package__:
-    from .standing_pose import GRASP_ANGLES, STANDING_ANGLES
+    from .standing_pose import GRASP_ANGLES, HAND_JOINT_NAMES, STANDING_ANGLES
 else:
-    from standing_pose import GRASP_ANGLES, STANDING_ANGLES
+    from standing_pose import GRASP_ANGLES, HAND_JOINT_NAMES, STANDING_ANGLES
 
 HEAD = 'brida_head'
 TIP = 'brida_tip'
@@ -34,6 +34,9 @@ GRASP_PADS = (
 )
 PAD_LINKS = ('thumb_2', 'middle_1', 'index_1')
 GRASP_SITES = (('brida_left_hand', HEAD), ('brida_right_hand', 'brida_grip'))
+# Nominal normal preload on the strip, split between the opposing pads.
+STRIP_PRELOAD = 6.0  # N on each side of the strip
+GRASP_JOINT_DAMPING = 0.63  # N m s/rad
 
 
 def asset_directory():
@@ -153,7 +156,12 @@ class ZipTie:
             if body.name == 'world' and geom.conaffinity:
                 geom.conaffinity |= 2
         if not grasp_assist:
+            # Coupled friction better represents the combined sliding and
+            # twisting loads on the thin strip as the hands change direction.
+            spec.option.cone = mj.mjtCone.mjCONE_ELLIPTIC
             spec.option.noslip_iterations = 25
+            for name in HAND_JOINT_NAMES:
+                spec.joint(name).damping[0] = GRASP_JOINT_DAMPING
             # The right pad contact needs torsional and rolling resistance
             # while the strip straightens under the released support.
             pad_friction = ([1.6, 0.008, 0.0005], [2.0, 0.16, 0.012])
@@ -237,6 +245,23 @@ class ZipTie:
 
         self.model = spec.compile()
         self.motor_qpos, self.motor_dofs = motor_addresses(self.model)
+        self.grasp_preload = np.zeros(len(GRASP_ANGLES))
+        if not grasp_assist:
+            data = mj.MjData(self.model)
+            self.place_standing(data)
+            # Convert pad forces to joint torques at the fitted pinch. The
+            # right thumb opposes two fingers. The left servo already loads
+            # the rigid support, so only the strip needs extra preload.
+            jacobian = np.empty((3, self.model.nv))
+            finger_dofs = self.motor_dofs[len(STANDING_ANGLES):]
+            for finger in PAD_LINKS:
+                pad = self.model.geom(f'right_{finger}_grasp_pad')
+                contact = min((c for c in data.contact if pad.id in c.geom),
+                              key=lambda c: c.dist)
+                normal = contact.frame[:3] * (1 if pad.id == contact.geom[0] else -1)
+                mj.mj_jac(self.model, data, jacobian, None, contact.pos, pad.bodyid.item())
+                force = STRIP_PRELOAD if finger == 'thumb_2' else STRIP_PRELOAD / 2
+                self.grasp_preload += force * (normal @ jacobian[:, finger_dofs])
 
     def place_standing(self, data):
         """Place the robot and fit both grasps, preserving the base XY position."""

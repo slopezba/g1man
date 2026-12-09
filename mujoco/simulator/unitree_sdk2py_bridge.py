@@ -35,10 +35,12 @@ TOPIC_WIRELESS_CONTROLLER = "rt/wirelesscontroller"
 MOTOR_SENSOR_NUM = 3
 NUM_MOTOR_IDL_GO = 20
 HAND_COMMAND_TIMEOUT = 0.5
+GRASP_TARGET_TIME_CONSTANT = 0.025  # seconds
+GRASP_PRELOAD_WINDOW = 0.05  # rad from the fitted closed pose
 
 class UnitreeSdk2Bridge:
 
-    def __init__(self, mj_model, mj_data, grasp=False, *, dds=True):
+    def __init__(self, mj_model, mj_data, grasp=False, *, grasp_preload=None, dds=True):
         self.mj_model = mj_model
         self.mj_data = mj_data
 
@@ -70,13 +72,15 @@ class UnitreeSdk2Bridge:
         kp, kd = (GRASP_KP, GRASP_KD) if grasp else (HAND_KP, HAND_KD)
         if config.ROBOT == "g1" and self.num_motor == BODY_MOTOR_COUNT + len(HAND_ANGLES):
             for index, side in enumerate(HAND_SIDES):
-                start = BODY_MOTOR_COUNT + index * len(FINGER_ORDER)
-                motors = slice(start, start + len(FINGER_ORDER))
+                fingers = slice(index * len(FINGER_ORDER), (index + 1) * len(FINGER_ORDER))
+                motors = slice(BODY_MOTOR_COUNT + fingers.start, BODY_MOTOR_COUNT + fingers.stop)
                 joints = mj_model.actuator_trnid[motors, 0]
-                self.hands.append(Dex3Hand(
-                    side, motors, angles[motors.start - BODY_MOTOR_COUNT:motors.stop - BODY_MOTOR_COUNT],
-                    kp, kd, mj_model.jnt_qposadr[joints], mj_model.jnt_dofadr[joints],
-                ))
+                hand = Dex3Hand(side, motors, angles[fingers], kp, kd,
+                                mj_model.jnt_qposadr[joints], mj_model.jnt_dofadr[joints])
+                if grasp:
+                    preload = None if grasp_preload is None else grasp_preload[fingers]
+                    hand.enable_implicit_control(mj_model, preload)
+                self.hands.append(hand)
 
         self.low_state = LowState_default()
         if dds:
@@ -448,6 +452,20 @@ class Dex3Hand:
         self.kp, self.kd = kp, kd
         self.qpos, self.dofs = qpos, dofs
         self.command = None
+        self.velocity_bias = None
+
+    def enable_implicit_control(self, model, preload):
+        # Include -kd*dq in MuJoCo's implicit solve. At 5 ms, computing it
+        # explicitly from the previous velocity excites the light finger links.
+        model.actuator_biastype[self.motors] = mujoco.mjtBias.mjBIAS_AFFINE
+        # The control input is the position/feedforward part of PD. Limit
+        # effort after MuJoCo has added the velocity term.
+        model.actuator_ctrllimited[self.motors] = False
+        self.velocity_bias = model.actuator_biasprm[self.motors, 2]
+        self.target = self.angles.copy()
+        dt = model.opt.timestep
+        self.target_alpha = dt / (GRASP_TARGET_TIME_CONSTANT + dt)
+        self.preload = preload
 
     def start_dds(self):
         self.state = unitree_hg_msg_dds__HandState_()
@@ -458,14 +476,35 @@ class Dex3Hand:
 
     def receive_command(self, message, *, now=None):
         if len(message.motor_cmd) == len(FINGER_ORDER):
-            self.command = (time.monotonic() if now is None else now, message.motor_cmd)
+            received_at = time.monotonic() if now is None else now
+            motors = message.motor_cmd
+            if self.velocity_bias is not None:
+                # Unpack once per DDS sample. Keep the requested velocity
+                # feedforward separate from the implicit velocity feedback.
+                motors = np.array([(m.q, m.kp, m.kd, m.tau + m.kd * m.dq) for m in motors]).T
+                if not np.isfinite(motors).all():
+                    return
+            self.command = (received_at, motors)
 
     def apply_control(self, data, now):
         # mj_step leaves joint sensors at the state before integration.
         q = data.qpos[self.qpos]
-        dq = data.qvel[self.dofs]
         command = self.command
-        if command is None or now - command[0] >= HAND_COMMAND_TIMEOUT:
+        fresh = command is not None and now - command[0] < HAND_COMMAND_TIMEOUT
+        if self.velocity_bias is not None:
+            target, kp, kd, feedforward = command[1] if fresh else (self.angles, self.kp, self.kd, 0.)
+            self.target += self.target_alpha * (target - self.target)
+            effort = kp * (self.target - q) + feedforward
+            if self.preload is not None:
+                # Ease off as the target opens. Use the requested target so
+                # that preload never fights a deliberate release.
+                distance = np.max(np.abs(target - self.angles))
+                effort += np.clip(1 - distance / GRASP_PRELOAD_WINDOW, 0., 1.) * self.preload
+            self.velocity_bias[:] = -kd
+            data.ctrl[self.motors] = effort
+            return
+        dq = data.qvel[self.dofs]
+        if not fresh:
             data.ctrl[self.motors] = self.kp * (self.angles - q) - self.kd * dq
             return
         for index, (motor, position, velocity) in enumerate(zip(command[1], q, dq), self.motors.start):

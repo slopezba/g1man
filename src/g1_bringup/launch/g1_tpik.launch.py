@@ -22,6 +22,7 @@ def launch_setup(context):
     xacro = bringup / 'urdf' / 'g1_ros2_control.urdf.xacro'
     controllers = bringup / 'config' / 'g1_controllers_humble.yaml'
     use_mock = LaunchConfiguration('use_mock').perform(context)
+    world_tf = IfCondition(LaunchConfiguration('publish_world_tf')).evaluate(context)
     description = subprocess.check_output(
         [FindExecutable(name='xacro').perform(context), str(xacro), f'use_mock:={use_mock}'],
         text=True,
@@ -70,6 +71,7 @@ def launch_setup(context):
                 'headless': LaunchConfiguration('headless'),
                 'scene': LaunchConfiguration('scene'),
                 'grasp_assist': LaunchConfiguration('grasp_assist'),
+                'brida_fixed_frame': 'world' if world_tf else 'pelvis',
                 'no_hand_joint_states': LaunchConfiguration('no_hand_joint_states'),
             }.items(),
         ),

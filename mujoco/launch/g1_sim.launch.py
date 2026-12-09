@@ -13,6 +13,7 @@ def start_simulation(context):
     simulator_dir = os.path.join(share_dir, 'simulator')
     sim_cmd = [
         sys.executable, 'unitree_mujoco.py', '--scene', LaunchConfiguration('scene').perform(context),
+        '--brida-fixed-frame', LaunchConfiguration('brida_fixed_frame').perform(context),
     ]
     policy_cmd = [
         sys.executable, 'run_sim_ai_g1.py', '--policy-only',
@@ -45,6 +46,7 @@ def generate_launch_description():
         DeclareLaunchArgument('perception_bridge', default_value='false'),
         DeclareLaunchArgument('publish_joint_states', default_value='false'),
         DeclareLaunchArgument('grasp_assist', default_value='false'),
+        DeclareLaunchArgument('brida_fixed_frame', default_value='pelvis'),
         DeclareLaunchArgument('scene', default_value='dex3', choices=['dex3', 'zip_tie', 'legacy']),
         DeclareLaunchArgument('no_hand_joint_states', default_value='false'),
         DeclareLaunchArgument('headless', default_value='false'),

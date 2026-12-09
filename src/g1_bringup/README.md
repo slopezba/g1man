@@ -100,10 +100,40 @@ it. RT closes the selected hand and LT opens it. The sticks command XYZ and
 yaw, and LB + right stick commands roll and
 pitch. See the [G1 teleop README](../g1_teleop/README.md) for the full map.
 
+The GCS opens Controller Manager rqt when `DISPLAY` or `WAYLAND_DISPLAY` is
+available. Select `/controller_manager` in the window to manage the robot's
+controllers. Both rqt launch arguments default to `true`. Use
+`rqt_controller_manager:=false` to disable that window and
+`task_priority_rqt:=false` to suppress the Task Priority panel skip notice.
+For headless use, also pass `rviz:=false`.
+
+The installed Task Priority panel resolves its setup through
+`TASK_PRIORITY_RQT_ROBOT_NAMESPACE` and `TASK_PRIORITY_RQT_DESCRIPTION_PROFILE`.
+A robot namespace requires a matching bringup description. The empty namespace
+falls back to the Alpha setup with `/alpha/controller/task_priority_controller`,
+`/alpha/controller/task_priority/tasks` and
+`/alpha/controller/task_priority/output`, plus `base_link` and the
+`alpha_left/standard_jaws_tool` and `alpha_right/standard_jaws_tool` frames.
+The G1 uses `/task_priority_controller`, `/task_priority/tasks`,
+`/task_priority/output`, `torso_link`, and the two `*_hand_palm_link` frames.
+The Solver tab can change the node used for parameter requests. Task topics
+and arm frames still come from the profile, so the GCS skips the panel.
+
 MuJoCo loads the meshes from the installed `cirtesub_stonefish` share. If the
 share lacks the assets, set `G1_ZIP_TIE_ASSET_DIR` to the source
 `data/zip_tie/articulated_24` directory. The simulator publishes the head and
-tip poses and the RViz markers in `pelvis` under `/g1/brida/`.
+tip poses and the RViz markers in `pelvis` under `/g1/brida/`. TPIK bringup
+waits for `world -> pelvis` and stamps each new sample with the available
+transform time. RViz uses `world` as its Fixed Frame and keeps the markers
+attached to `pelvis`. Standalone `g1_sim` can display the markers with
+`pelvis` as its Fixed Frame.
+
+The contact grasp uses MuJoCo's implicit finger velocity damping at 200 Hz.
+The bridge smooths the 20 Hz teleop position samples and transitions back to
+the fitted pinch after a 0.5 s command timeout. The right pads apply a nominal
+6 N normal preload on each side of the strip near the closed pose. Opening
+backs off the preload. Elliptic contact friction handles sliding and twisting
+as the strip flexes between the hands.
 
 The offline check uses the simulator's bridge step and 5 ms timestep with
 FastSAC and no pelvis support. It measures palm-relative drift and drops during

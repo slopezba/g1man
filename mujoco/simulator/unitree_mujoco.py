@@ -70,11 +70,12 @@ def ResetServerThread(zip_tie, has_hands):
                 print(f"[ERROR] Fallo en el teletransporte de MuJoCo: {e}")
 
 
-def SimulationThread(zip_tie_publisher, hand_publisher, has_hands, zip_tie):
+def SimulationThread(zip_tie_publisher, hand_publisher, has_hands, zip_tie, tf_executor):
     global mj_data, mj_model
 
     config.initialize_dds()
-    unitree = UnitreeSdk2Bridge(mj_model, mj_data, grasp=zip_tie is not None)
+    preload = None if zip_tie is None else zip_tie.grasp_preload
+    unitree = UnitreeSdk2Bridge(mj_model, mj_data, grasp=zip_tie is not None, grasp_preload=preload)
 
     if config.USE_JOYSTICK:
         unitree.SetupJoystick(device_id=0, js_type=config.JOYSTICK_TYPE)
@@ -84,6 +85,8 @@ def SimulationThread(zip_tie_publisher, hand_publisher, has_hands, zip_tie):
     next_publication = 0.0
     while not stopping and (viewer is None or viewer.is_running()):
         step_start = time.perf_counter()
+        if tf_executor is not None:
+            tf_executor.spin_once(timeout_sec=0)
 
         with locker:
             if config.ENABLE_ELASTIC_BAND:
@@ -165,6 +168,8 @@ def main():
     parser = argparse.ArgumentParser(description="Run the G1 MuJoCo simulator.")
     parser.add_argument("--headless", action="store_true", help="Disable the viewer and camera streams.")
     parser.add_argument("--grasp-assist", action="store_true")
+    parser.add_argument("--brida-fixed-frame", default="pelvis",
+                        help="Wait for this TF frame before publishing the zip tie.")
     parser.add_argument("--scene", choices=["dex3", "zip_tie", "legacy"], default="dex3")
     parser.add_argument("--no-hand-joint-states", action="store_true",
                         help="Disable the Dex3 finger publisher on /joint_states.")
@@ -219,6 +224,7 @@ def main():
     hand_publisher = None
     publish_hands = has_hands and not args.no_hand_joint_states
     ros_context = None
+    tf_executor = None
     try:
         if (zip_tie is not None or publish_hands) and not stopping:
             import rclpy
@@ -230,19 +236,26 @@ def main():
             if zip_tie is not None:
                 from zip_tie_ros import ZipTiePublisher
 
-                zip_tie_publisher = ZipTiePublisher(zip_tie, context=ros_context)
+                zip_tie_publisher = ZipTiePublisher(zip_tie, ros_context, args.brida_fixed_frame)
+                if zip_tie_publisher.tf_buffer is not None:
+                    from rclpy.executors import SingleThreadedExecutor
+
+                    tf_executor = SingleThreadedExecutor(context=ros_context)
+                    tf_executor.add_node(zip_tie_publisher)
             if publish_hands:
                 from hand_joint_states import HandJointStatePublisher
 
                 hand_publisher = HandJointStatePublisher(mj_model, context=ros_context)
         if not stopping:
-            SimulationThread(zip_tie_publisher, hand_publisher, has_hands, zip_tie)
+            SimulationThread(zip_tie_publisher, hand_publisher, has_hands, zip_tie, tf_executor)
     finally:
         stopping = True
         for worker in workers:
             worker.join(timeout=0.5)
         if viewer is not None:
             viewer.close()
+        if tf_executor is not None:
+            tf_executor.shutdown()
         for publisher in (zip_tie_publisher, hand_publisher):
             if publisher is not None:
                 publisher.destroy_node()
