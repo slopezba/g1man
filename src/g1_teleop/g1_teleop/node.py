@@ -17,9 +17,13 @@ from .mapping import AXES, BUTTONS, SCALES, ZERO, HandClosure, JoyMapping
 
 LEFT_OPEN = (0., 0.314159, 0.523599, -0.471239, -0.523599, -0.471239, -0.523599)
 RIGHT_OPEN = tuple(-angle for angle in LEFT_OPEN)
-# Keep these defaults and g1_teleop.yaml aligned with g1_sim standing_pose.py.
 LEFT_CLOSED = (0.11202, 0.64378, 0.997048, -0.835114, -1.195131, -0.721917, -1.366926)
 RIGHT_CLOSED = (-0.040689, -0.624559, -1.088481, 0.834313, 0.837935, 0.678682, 1.74389)
+# Keep the zip-tie endpoints aligned with g1_sim standing_pose.py.
+ZIP_TIE_LEFT_CLOSED = (0.23416575, 0.95284408, 0.87416599, -1.37174174,
+                       -0.42539162, -0.93753263, -1.32324975)
+ZIP_TIE_RIGHT_CLOSED = (0.00786357, -0.65332496, -1.03365272, 1.01626242,
+                        0.32988375, 0.73714142, 1.66365481)
 
 
 class G1Teleop(Node):
@@ -48,14 +52,16 @@ class G1Teleop(Node):
             task: self.create_publisher(TwistStamped, f'{prefix}/{task}/feedforward', 1)
             for task in self.task_ids
         }
-        initial_closure = 1. if param('scene', 'dex3') == 'zip_tie' else 0.
+        zip_tie = param('scene', 'dex3') == 'zip_tie'
+        initial_closure = float(zip_tie)
+        closed_poses = (ZIP_TIE_LEFT_CLOSED, ZIP_TIE_RIGHT_CLOSED) if zip_tie else (LEFT_CLOSED, RIGHT_CLOSED)
         self.hand_closure_rate = param('hand_closure_rate', 1.0)
         self.hand_kp = param('hand_kp', 8.0)
         self.hand_kd = param('hand_kd', 0.1)
         self.hands = {}
         self.hand_publishers = {}
         for task, side, open_pose, closed_pose in zip(
-                self.task_ids, ('left', 'right'), (LEFT_OPEN, RIGHT_OPEN), (LEFT_CLOSED, RIGHT_CLOSED)):
+                self.task_ids, ('left', 'right'), (LEFT_OPEN, RIGHT_OPEN), closed_poses):
             self.hands[task] = HandClosure(
                 param(f'hand_open_pose.{side}', list(open_pose)),
                 param(f'hand_closed_pose.{side}', list(closed_pose)), initial_closure)

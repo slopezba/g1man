@@ -16,20 +16,20 @@ else:
 HEAD = 'brida_head'
 TIP = 'brida_tip'
 HANDS = ('left_hand_palm_link', 'right_hand_palm_link')
-HAND_OFFSETS = ((0.09597128, -0.06116128, -0.00444591),
-                (0.10043010, 0.05966915, -0.00657772))
-ARC_ROLL = -0.12657996
+HAND_OFFSETS = ((0.08995439, -0.05448840, -0.00897022),
+                (0.09165166, 0.05454300, 0.00159713))
+ARC_ROLL = 0.18098793
 # Capsule endpoints in distal link frames, in metres and in thumb/middle/index order.
 GRASP_PADS = (
     (
-        ((0.002004, -0.050031, -0.000234), (0.007032, -0.052635, -0.002220)),
-        ((0.044612, 0.002838, 0.021100), (0.048028, 0.001697, 0.012852)),
-        ((0.044769, 0.003018, -0.021867), (0.041559, 0.001943, -0.013528)),
+        ((0.00261211, -0.04379686, 0.00068169), (0.002, -0.044, 0)),
+        ((0.03857006, 0.00343957, 0.01562439), (0.043, 0, 0)),
+        ((0.04503306, 0.00302739, -0.01726640), (0.043, 0, 0)),
     ),
     (
-        ((0.002946970, 0.048815511, -0.005328352), (-0.009905227, 0.059266795, -0.022694747)),
-        ((0.039258973, 0.003409764, 0.020251316), (0.042552351, -0.001235692, 0.014632294)),
-        ((0.040406000, -0.008022003, -0.019891618), (0.039647377, -0.013665680, -0.025510640)),
+        ((0.00104812, 0.04833356, -0.00504559), (-0.00990523, 0.05926680, -0.02269475)),
+        ((0.03853862, 0.00144571, 0.01900428), (0.04255235, -0.00123569, 0.01463229)),
+        ((0.03986805, -0.00780663, -0.02048661), (0.03964738, -0.01366568, -0.02551064)),
     ),
 )
 PAD_LINKS = ('thumb_2', 'middle_1', 'index_1')
@@ -78,7 +78,7 @@ def initial_shape(left, right, root_offset, lengths, count):
     soft_axis = math.cos(ARC_ROLL) * soft_axis + math.sin(ARC_ROLL) * np.cross(chord, soft_axis)
     head_frame = np.column_stack((soft_axis, np.cross(-chord, soft_axis), -chord))
     indices = np.arange(len(lengths))
-    for _ in range(12):
+    for _ in range(40):
         root = left + head_frame @ root_offset
         direction = unit(right - root)
         distance = np.linalg.norm(right - root)
@@ -113,17 +113,19 @@ def initial_shape(left, right, root_offset, lengths, count):
     return head_frame, angles
 
 
-def add_meshes(spec, body, directory, entry, offset, color):
+def add_meshes(spec, body, directory, piece, entry, origin, color):
+    offset = np.array(entry['origin']) - origin
     for kind in ('physical', 'visual'):
         physical = kind == 'physical'
-        name = f'{body.name}_{kind}'
+        name = f'{piece}_{kind}'
         spec.add_mesh(name=name, file=str(directory / entry[kind]))
+        # MuJoCo composes its mesh recentering transform with this asset offset.
         body.add_geom(
             name=name, type=mj.mjtGeom.mjGEOM_MESH, meshname=name, pos=offset,
             density=1140 if physical else 0, rgba=(*color, 0 if physical else 1),
             contype=2 if physical else 0, conaffinity=2 if physical else 0,
             group=3 if physical else 2, condim=6,
-            friction=[1.6, 0.008, 0.0005], solref=[0.01, 1],
+            friction=[1.5, 0.008, 0.0005], solref=[0.01, 1],
             solimp=[0.9, 0.98, 0.001, 0.5, 2], margin=0, gap=0,
         )
 
@@ -137,7 +139,7 @@ class ZipTie:
         grip_distance = asset['length'] - 0.10
         grip_index = int(grip_distance / length)
         grip_offset = grip_distance - grip_index * length
-        head_origin = np.array(asset['head']['origin'])
+        head_origin = np.array(asset['support']['origin'])
         root_offset = np.array(asset['root']) - head_origin
 
         spec = mj.MjSpec.from_file(str(scene_path))
@@ -151,8 +153,10 @@ class ZipTie:
             if body.name == 'world' and geom.conaffinity:
                 geom.conaffinity |= 2
         if not grasp_assist:
-            spec.option.noslip_iterations = 5
-            pad_friction = ([1.6, 0.008, 0.0005], [2.0, 0.02, 0.0015])
+            spec.option.noslip_iterations = 25
+            # The right pad contact needs torsional and rolling resistance
+            # while the strip straightens under the released support.
+            pad_friction = ([1.6, 0.008, 0.0005], [2.0, 0.16, 0.012])
             for side, pads, friction in zip(('left', 'right'), GRASP_PADS, pad_friction):
                 for finger, (center, anchor) in zip(PAD_LINKS, pads):
                     body = spec.body(f'{side}_hand_{finger}_link')
@@ -167,13 +171,19 @@ class ZipTie:
         head = spec.worldbody.add_body(name=HEAD)
         head.add_freejoint(name='brida_free')
         head.add_site(name=HEAD, rgba=[0, 0, 0, 0])
-        add_meshes(spec, head, directory, asset['head'], [0, 0, 0], (1, 0, 0))
+        # Stonefish's rigid compound includes the red support and the portion
+        # of the white tie above the first flexible joint.
+        add_meshes(spec, head, directory, HEAD, asset['support'], head_origin, (1, 0, 0))
+        white = (0.9176, 0.9176, 0.9176)
+        add_meshes(spec, head, directory, 'brida_rigid_strip', asset['head'], head_origin, white)
 
-        width, thickness, young, poisson = 0.008, 0.0015, 1e9, 0.4
+        width, thickness = asset['width'], asset['thickness']
+        young, poisson = 1.5 * 1e9, 0.4
         shear = young / (2 * (1 + poisson))
-        torsion = width * thickness**3 / 3 * (1 - 0.63 * thickness / width)
+        ratio = thickness / width
+        torsion = width * thickness**3 * (1 / 3 - 0.21 * ratio * (1 - ratio**4 / 12))
         stiffnesses = (
-            young * width * thickness**3 / (12 * length),
+            10 * young * width * thickness**3 / (12 * length),
             young * thickness * width**3 / (12 * length),
             shear * torsion / length,
         )
@@ -194,7 +204,7 @@ class ZipTie:
                     axis=axis, stiffness=stiffness, damping=damping_scale * timestep * stiffness,
                     armature=5e-5,
                 )
-            add_meshes(spec, body, directory, entry, np.array(entry['origin']) - joint, (1, 1, 1))
+            add_meshes(spec, body, directory, name, entry, joint, white)
             if index == grip_index:
                 body.add_site(name='brida_grip', pos=[0, 0, -grip_offset], rgba=[0, 0, 0, 0])
             if index == len(segments) - 1:

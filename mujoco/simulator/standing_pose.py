@@ -20,9 +20,12 @@ HAND_ANGLES = LEFT_HAND_ANGLES + tuple(-angle for angle in LEFT_HAND_ANGLES)
 HAND_KP = 1.0
 HAND_KD = 0.04
 
-# Thumb opposition and distal finger flexion in the zip-tie scene.
-GRASP_POSE_LEFT = (0.112020, 0.643780, 0.997048, -0.835114, -1.195131, -0.721917, -1.366926)
-GRASP_POSE_RIGHT = (-0.040689, -0.624559, -1.088481, 0.834313, 0.837935, 0.678682, 1.743890)
+# The left thumb opposes the index and middle fingers across the 35 mm
+# support axis. The right finger pads oppose each other across the strip.
+GRASP_POSE_LEFT = (0.23416575, 0.95284408, 0.87416599, -1.37174174,
+                   -0.42539162, -0.93753263, -1.32324975)
+GRASP_POSE_RIGHT = (0.00786357, -0.65332496, -1.03365272, 1.01626242,
+                    0.32988375, 0.73714142, 1.66365481)
 GRASP_ANGLES = GRASP_POSE_LEFT + GRASP_POSE_RIGHT
 GRASP_KP = 8.0
 GRASP_KD = 0.1

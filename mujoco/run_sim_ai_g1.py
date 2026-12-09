@@ -114,7 +114,10 @@ class PolicyNode(Node):
 
 class HolosomaLocomotion:
     def __init__(self, model_path):
-        self.session = ort.InferenceSession(model_path)
+        options = ort.SessionOptions()
+        options.intra_op_num_threads = 1
+        options.inter_op_num_threads = 1
+        self.session = ort.InferenceSession(model_path, sess_options=options)
         self.input_name = self.session.get_inputs()[0].name
         
         self.default_angles = np.array(STANDING_ANGLES, dtype=np.float32)

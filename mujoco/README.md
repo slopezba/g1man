@@ -52,6 +52,13 @@ optional grip welds. `scene:=legacy` selects the rubber-hand robot with the
 original objects and terrain. The direct simulator takes the same scene names
 with `--scene`.
 
+The zip-tie scene uses the Stonefish `articulated_24` meshes at their original
+metre scale. The rigid head assembly includes the 25 × 35 × 25 mm red
+support and the white buckle and strip inside it. The assembled tie measures
+618.14 mm when straight, including 593.14 mm of flexible strip in 24 segments.
+The collision meshes are the Stonefish convex hulls, with density 1140 kg/m³.
+The left thumb and opposing fingers pinch across the 35 mm support axis.
+
 `rt/lowcmd` and `rt/lowstate` use the 29 body motors at indices 0–28.
 Each Dex3 hand subscribes to `rt/dex3/<side>/cmd` (`HandCmd_`) and publishes
 `rt/dex3/<side>/state` (`HandState_`) at the low-state rate. Use `left` or
