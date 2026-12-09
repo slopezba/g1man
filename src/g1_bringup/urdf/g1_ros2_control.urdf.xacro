@@ -6,6 +6,7 @@
   <xacro:arg name="lowstate_timeout" default="0.2"/>
   <xacro:arg name="weight_ramp_time" default="1.0"/>
   <xacro:include filename="g1_29dof_dx3.urdf"/>
+  <xacro:include filename="g1_collision_frames.xacro"/>
 
   <xacro:macro name="initialized_state" params="name value:=0.0">
     <state_interface name="${name}">

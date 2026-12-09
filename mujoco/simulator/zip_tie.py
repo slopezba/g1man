@@ -9,9 +9,9 @@ import mujoco as mj
 import numpy as np
 
 if __package__:
-    from .standing_pose import GRASP_ANGLES, HAND_JOINT_NAMES, STANDING_ANGLES
+    from .standing_pose import GRASP_ANGLES, HAND_ANGLES, HAND_JOINT_NAMES, STANDING_ANGLES
 else:
-    from standing_pose import GRASP_ANGLES, HAND_JOINT_NAMES, STANDING_ANGLES
+    from standing_pose import GRASP_ANGLES, HAND_ANGLES, HAND_JOINT_NAMES, STANDING_ANGLES
 
 HEAD = 'brida_head'
 TIP = 'brida_tip'
@@ -41,6 +41,16 @@ GRASP_SITES = (('brida_left_hand', HEAD_GRIP), ('brida_right_hand', STRIP_GRIP))
 # Nominal normal preload on the strip, split between the opposing pads.
 STRIP_PRELOAD = 6.0  # N on each side of the strip
 GRASP_JOINT_DAMPING = 0.63  # N m s/rad
+CAPTURE_HALF_EXTENTS = ((0.016, 0.018, 0.013), (0.020, 0.014, 0.010))  # m
+ASSIST_MAX_DISTANCE = 0.018  # m from the nominal feature position
+ASSIST_MIN_CLOSURE = 0.65
+ASSIST_RELEASE_CLOSURE = 0.60
+ASSIST_INITIAL_GRASP = True
+ASSIST_MAX_FORCE = 100.0  # N at each grasp anchor
+ASSIST_MAX_TORQUE = 2.0  # N m at each grasp anchor
+WELD_TORQUE_SCALE = 0.04  # m
+# Direct MuJoCo solref stiffness and damping for the 5 ms implicit step.
+WELD_SOLREF = (-25000., -275.)
 
 
 def asset_directory():
@@ -137,8 +147,106 @@ def add_meshes(spec, body, directory, piece, entry, origin, color):
         )
 
 
+class GraspAssist:
+    def __init__(self, model, finger_qpos, min_closure, release_closure, max_distance, initial_grasp):
+        if not 0 < release_closure < min_closure <= 1:
+            raise ValueError('Require 0 < release_closure < min_closure <= 1')
+        if not math.isfinite(max_distance) or max_distance <= 0:
+            raise ValueError('Require a finite, positive max_distance')
+        self.model = model
+        self.min_closure = min_closure
+        self.release_closure = release_closure
+        self.max_distance = max_distance
+        self.initial_grasp = initial_grasp
+        self.welds = [model.equality(f'brida_{side}_weld').id for side in ('left', 'right')]
+        self.features = [model.site(name).id for name in (HEAD, STRIP_GRIP)]
+        self.finger_qpos = finger_qpos.reshape(2, 7)
+        self.open_pose = np.array(HAND_ANGLES).reshape(2, 7)
+        travel = np.array(GRASP_ANGLES).reshape(2, 7) - self.open_pose
+        self.closure_projection = travel / np.sum(travel**2, axis=1, keepdims=True)
+
+    def closures(self, data):
+        return np.clip(np.sum((data.qpos[self.finger_qpos] - self.open_pose)
+                              * self.closure_projection, axis=1), 0, 1)
+
+    def engage(self, data, hand):
+        weld = self.welds[hand]
+        palm = data.body(self.model.eq_obj1id[weld])
+        part = data.body(self.model.eq_obj2id[weld])
+        feature = self.features[hand]
+        palm_inverse = palm.xmat.reshape(3, 3).T
+        # Body weld data stores the feature anchor in body2 then body1,
+        # followed by the rotation from body1 to body2 (MuJoCo wxyz).
+        self.model.eq_data[weld, :3] = self.model.site_pos[feature]
+        self.model.eq_data[weld, 3:6] = palm_inverse @ (data.site_xpos[feature] - palm.xpos)
+        self.model.eq_data[weld, 6:10] = quaternion(palm_inverse @ part.xmat.reshape(3, 3))
+        data.eq_active[weld] = True
+
+    def update(self, data):
+        closure = self.closures(data)
+        for hand, weld in enumerate(self.welds):
+            if data.eq_active[weld] and closure[hand] < self.release_closure:
+                data.eq_active[weld] = False
+        candidates = [i for i, weld in enumerate(self.welds)
+                      if not data.eq_active[weld] and closure[i] >= self.min_closure]
+        if candidates:
+            mj.mj_kinematics(self.model, data)
+        for hand in candidates:
+            palm = data.body(HANDS[hand])
+            feature = data.site_xpos[self.features[hand]]
+            offset = palm.xmat.reshape(3, 3).T @ (feature - palm.xpos) - HAND_OFFSETS[hand]
+            if (np.all(np.abs(offset) <= CAPTURE_HALF_EXTENTS[hand])
+                    and np.linalg.norm(offset) <= self.max_distance):
+                self.engage(data, hand)
+
+    def step(self, model, data):
+        self.update(data)
+        engaged = data.eq_active[self.welds]
+        if not engaged.any():
+            mj.mj_step(model, data)
+            return
+
+        # MuJoCo equalities have no force range. Solve normally, then replace
+        # any saturated weld with its capped J^T wrench for this step only.
+        original_force = data.qfrc_applied.copy()
+        try:
+            mj.mj_checkPos(model, data)
+            mj.mj_checkVel(model, data)
+            mj.mj_forward(model, data)
+            while True:
+                capped = np.zeros(data.nefc)
+                saturated = []
+                # The last three weld rows have a quaternion Jacobian whose
+                # norm is at most torque_scale / 2 times the angular Jacobian.
+                for weld in self.welds:
+                    rows = np.flatnonzero(data.efc_id[:data.ne] == weld)
+                    if not rows.size:
+                        continue
+                    force, torque = np.split(data.efc_force[rows], 2)
+                    scale = max(1., np.linalg.norm(force) / ASSIST_MAX_FORCE,
+                                np.linalg.norm(torque) * WELD_TORQUE_SCALE / (2 * ASSIST_MAX_TORQUE))
+                    if scale > 1:
+                        capped[rows] = data.efc_force[rows] / scale
+                        saturated.append(weld)
+                if not saturated:
+                    break
+                generalized_force = np.empty(model.nv)
+                mj.mj_mulJacTVec(model, data, generalized_force, capped)
+                data.qfrc_applied[:] += generalized_force
+                data.eq_active[saturated] = False
+                mj.mj_forward(model, data)
+            mj.mj_checkAcc(model, data)
+            # The zip-tie model uses implicitfast, as in mj_step.
+            mj.mj_implicit(model, data)
+        finally:
+            data.qfrc_applied[:] = original_force
+            data.eq_active[self.welds] = engaged
+
+
 class ZipTie:
-    def __init__(self, scene_path, timestep, grasp_assist=False):
+    def __init__(self, scene_path, timestep, grasp_assist=False, *,
+                 min_closure=ASSIST_MIN_CLOSURE, release_closure=ASSIST_RELEASE_CLOSURE,
+                 max_distance=ASSIST_MAX_DISTANCE, initial_grasp=ASSIST_INITIAL_GRASP):
         directory = asset_directory()
         asset = json.loads((directory / 'asset.json').read_text())
         segments = asset['segments']
@@ -162,24 +270,20 @@ class ZipTie:
                 geom.conaffinity |= 2
         for name in HAND_JOINT_NAMES:
             spec.joint(name).damping[0] = GRASP_JOINT_DAMPING
-        if not grasp_assist:
-            # Coupled friction better represents the combined sliding and
-            # twisting loads on the thin strip as the hands change direction.
-            spec.option.cone = mj.mjtCone.mjCONE_ELLIPTIC
-            spec.option.noslip_iterations = 25
-            # The right pads resist twisting and rolling when the released
-            # support hangs from the strip.
-            pad_friction = ([1.6, 0.008, 0.0005], [2.0, 0.16, 0.012])
-            for side, pads, friction in zip(('left', 'right'), GRASP_PADS, pad_friction):
-                for finger, (center, anchor) in zip(PAD_LINKS, pads):
-                    body = spec.body(f'{side}_hand_{finger}_link')
-                    body.add_geom(
-                        name=f'{side}_{finger}_grasp_pad', type=mj.mjtGeom.mjGEOM_CAPSULE,
-                        fromto=[*center, *anchor], size=[0.009, 0, 0], mass=0,
-                        contype=0, conaffinity=2, group=3, rgba=[0, 0, 0, 0],
-                        friction=friction, condim=6, margin=0, gap=0,
-                        solref=[0.01, 1], solimp=[0.9, 0.98, 0.001, 0.5, 2],
-                    )
+        # Coupled friction models both sliding and twisting on the strip.
+        spec.option.cone = mj.mjtCone.mjCONE_ELLIPTIC
+        spec.option.noslip_iterations = 25
+        pad_friction = ([1.6, 0.008, 0.0005], [2.0, 0.16, 0.012])
+        for side, pads, friction in zip(('left', 'right'), GRASP_PADS, pad_friction):
+            for finger, (center, anchor) in zip(PAD_LINKS, pads):
+                body = spec.body(f'{side}_hand_{finger}_link')
+                body.add_geom(
+                    name=f'{side}_{finger}_grasp_pad', type=mj.mjtGeom.mjGEOM_CAPSULE,
+                    fromto=[*center, *anchor], size=[0.009, 0, 0], mass=0,
+                    contype=0, conaffinity=2, group=3, rgba=[0, 0, 0, 0],
+                    friction=friction, condim=6, margin=0, gap=0,
+                    solref=[0.01, 1], solimp=[0.9, 0.98, 0.001, 0.5, 2],
+                )
 
         head = spec.worldbody.add_body(name=HEAD)
         head.add_freejoint(name='brida_free')
@@ -205,8 +309,7 @@ class ZipTie:
         previous = head_origin
         self.segment_names = []
         # Dissipate spring recoil when one hand releases the loaded strip.
-        # The weld-assist scene retains its original joint damping.
-        damping_scale = 1 if grasp_assist else 8
+        damping_scale = 8
         for index, entry in enumerate(segments):
             name = f'brida_strip_{index:02}'
             self.segment_names.append(name)
@@ -251,30 +354,36 @@ class ZipTie:
             orientation = palm_inverse @ attached.xmat.reshape(3, 3)
             spec.body(palm.name).add_site(name=hand_site, pos=offset, quat=quaternion(orientation),
                                           rgba=[0, 0, 0, 0])
-            if grasp_assist:
-                spec.add_equality(name=f'{hand_site}_weld', type=mj.mjtEq.mjEQ_WELD,
-                                  objtype=mj.mjtObj.mjOBJ_SITE, name1=hand_site, name2=tie_site,
-                                  active=True, solref=[2 * timestep, 1], data=[0] * 10 + [0.02, 0])
+        if grasp_assist:
+            for side, palm, part in zip(('left', 'right'), HANDS, (HEAD, self.segment_names[grip_index])):
+                spec.add_equality(name=f'brida_{side}_weld', type=mj.mjtEq.mjEQ_WELD,
+                                  objtype=mj.mjtObj.mjOBJ_BODY, name1=palm, name2=part,
+                                  active=False, solref=WELD_SOLREF,
+                                  solimp=[0.999, 0.9999, 0.001, 0.5, 2],
+                                  data=[0] * 6 + [1, 0, 0, 0, WELD_TORQUE_SCALE, 0])
 
         self.model = spec.compile()
         self.motor_qpos, self.motor_dofs = motor_addresses(self.model)
+        self.assist = None
         self.grasp_preload = np.zeros(len(GRASP_ANGLES))
-        if not grasp_assist:
-            data = mj.MjData(self.model)
-            self.place_standing(data)
-            # Convert pad forces to joint torques at the fitted pinch. The
-            # right thumb opposes two fingers. The left servo already loads
-            # the rigid support, so only the strip needs extra preload.
-            jacobian = np.empty((3, self.model.nv))
-            finger_dofs = self.motor_dofs[len(STANDING_ANGLES):]
-            for finger in PAD_LINKS:
-                pad = self.model.geom(f'right_{finger}_grasp_pad')
-                contact = min((c for c in data.contact if pad.id in c.geom),
-                              key=lambda c: c.dist)
-                normal = contact.frame[:3] * (1 if pad.id == contact.geom[0] else -1)
-                mj.mj_jac(self.model, data, jacobian, None, contact.pos, pad.bodyid.item())
-                force = STRIP_PRELOAD if finger == 'thumb_2' else STRIP_PRELOAD / 2
-                self.grasp_preload += force * (normal @ jacobian[:, finger_dofs])
+        data = mj.MjData(self.model)
+        self.place_standing(data)
+        # Convert the right pad forces to joint torques at the fitted pinch.
+        jacobian = np.empty((3, self.model.nv))
+        finger_dofs = self.motor_dofs[len(STANDING_ANGLES):]
+        for finger in PAD_LINKS:
+            pad = self.model.geom(f'right_{finger}_grasp_pad')
+            contact = min((c for c in data.contact if pad.id in c.geom), key=lambda c: c.dist)
+            normal = contact.frame[:3] * (1 if pad.id == contact.geom[0] else -1)
+            mj.mj_jac(self.model, data, jacobian, None, contact.pos, pad.bodyid.item())
+            force = STRIP_PRELOAD if finger == 'thumb_2' else STRIP_PRELOAD / 2
+            self.grasp_preload += force * (normal @ jacobian[:, finger_dofs])
+        if grasp_assist:
+            self.assist = GraspAssist(self.model, self.motor_qpos[len(STANDING_ANGLES):],
+                                      min_closure, release_closure, max_distance, initial_grasp)
+
+    def assist_state(self, data):
+        return (False, False) if self.assist is None else tuple(data.eq_active[self.assist.welds])
 
     def place_standing(self, data):
         """Place the robot and fit both grasps, preserving the base XY position."""
@@ -292,4 +401,8 @@ class ZipTie:
             data.joint(f'{name}_0').qpos[0] = angle
             for axis in (1, 2):
                 data.joint(f'{name}_{axis}').qpos[0] = 0
+        if self.assist is not None and self.assist.initial_grasp:
+            mj.mj_kinematics(self.model, data)
+            for hand in range(len(HANDS)):
+                self.assist.engage(data, hand)
         mj.mj_forward(self.model, data)

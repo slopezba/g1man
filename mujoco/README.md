@@ -48,7 +48,7 @@ Use `scene:=dex3` (the default) for the G1 with Dex3 hands on a plain floor.
 `scene:=zip_tie` starts with the left Dex3 fingers pinching the head and the
 right fingers pinching the strip 15 cm from the free tip. Set
 `grasp_assist:=true` (direct simulator flag `--grasp-assist`) to enable
-optional grip welds. `scene:=legacy` selects the rubber-hand robot with the
+capture and release. It defaults to off. `scene:=legacy` selects the rubber-hand robot with the
 original objects and terrain. The direct simulator takes the same scene names
 with `--scene`.
 
@@ -94,6 +94,37 @@ a 391.41 mm chord. Its fitted hinge angles are the spring rest angles, so the
 strip starts without elastic preload. The right pads retain the 6 N nominal
 contact preload per side. Run `python3 mujoco/simulator/check_zip_tie.py` from
 the sourced workspace to replay the 20-second holds and release checks.
+
+### Capture and release
+
+With assist enabled, each hand holds its assigned feature independently. The
+left hand captures the support center, and the right hand captures the strip
+grasp site. Closure is the measured seven-joint projection onto the same
+open-to-grasp interpolation used by teleop, clamped to [0, 1]. RT closes the
+selected hand. At closure ≥ 0.65 the feature must be inside the hand's capture
+box and within 18 mm of its center. LT opens the selected hand, releasing its
+assist when measured closure falls below 0.60. A later close can recapture a
+feature that is still in reach. The fitted pads, friction and strip preload
+are active with either setting.
+
+| Hand | Box center in palm XYZ (mm) | Half extents XYZ (mm) |
+|---|---|---|
+| Left | 120.97, −36.05, 7.44 | 16, 18, 13 |
+| Right | 89.93, 36.23, 16.70 | 20, 14, 10 |
+
+Both welds start engaged at setup and on UDP `reset` (localhost port 6005).
+Each engagement records the current relative pose and anchors the weld at the
+grasped feature. Each weld contributes up to 100 N and 2 N·m at its anchor.
+On a saturated step the simulator uses the capped wrench, then resumes the
+weld solve on the next step. The closure thresholds, box dimensions, distance,
+force limits and initial-grasp setting are constants in
+[`zip_tie.py`](simulator/zip_tie.py).
+
+`/g1/brida/assist` publishes a transient-local `std_msgs/msg/String` on
+startup and on state changes, for example `left=true right=false`.
+Run `PYTHONDONTWRITEBYTECODE=1 python3 mujoco/simulator/check_zip_tie.py --grasp-assist`
+to verify hold drift, one-hand release, recapture, full drop and reset
+through the production physics step without DDS.
 
 `rt/lowcmd` and `rt/lowstate` use the 29 body motors at indices 0–28.
 Each Dex3 hand subscribes to `rt/dex3/<side>/cmd` (`HandCmd_`) and publishes

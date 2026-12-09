@@ -40,9 +40,10 @@ GRASP_PRELOAD_WINDOW = 0.05  # rad from the fitted closed pose
 
 class UnitreeSdk2Bridge:
 
-    def __init__(self, mj_model, mj_data, grasp=False, *, grasp_preload=None, dds=True):
+    def __init__(self, mj_model, mj_data, grasp=False, *, grasp_preload=None, physics_step=None, dds=True):
         self.mj_model = mj_model
         self.mj_data = mj_data
+        self.physics_step = mujoco.mj_step if physics_step is None else physics_step
 
         self.num_motor = self.mj_model.nu
         self.dim_motor_sensor = MOTOR_SENSOR_NUM * self.num_motor
@@ -158,7 +159,7 @@ class UnitreeSdk2Bridge:
         now = time.monotonic() if now is None else now
         for hand in self.hands:
             hand.apply_control(self.mj_data, now)
-        mujoco.mj_step(self.mj_model, self.mj_data)
+        self.physics_step(self.mj_model, self.mj_data)
         # Keep the DDS publisher from reading a partially updated sensor frame.
         self.step_sensors = self.mj_data.sensordata.copy()
         return True

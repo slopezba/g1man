@@ -1,0 +1,36 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <!-- The collision plugin takes frame origins as its capsule endpoints. -->
+  <xacro:macro name="capsule_endpoint" params="name parent xyz">
+    <link name="${name}"/>
+    <joint name="${name}_joint" type="fixed">
+      <parent link="${parent}"/>
+      <child link="${name}"/>
+      <origin xyz="${xyz}"/>
+    </joint>
+  </xacro:macro>
+
+  <!-- Torso and head collision meshes. Pelvis/contour fit at neutral waist. -->
+  <xacro:capsule_endpoint name="torso_capsule_lower" parent="torso_link" xyz="0.008 0 0.070"/>
+  <xacro:capsule_endpoint name="torso_capsule_upper" parent="torso_link" xyz="0.008 0 0.220"/>
+  <xacro:capsule_endpoint name="pelvis_capsule_lower" parent="torso_link" xyz="0.002 0 -0.135"/>
+  <xacro:capsule_endpoint name="pelvis_capsule_upper" parent="torso_link" xyz="0.002 0 -0.056"/>
+  <xacro:capsule_endpoint name="head_capsule_lower" parent="head_link" xyz="0.004 0 0.377"/>
+  <xacro:capsule_endpoint name="head_capsule_upper" parent="head_link" xyz="0.004 0 0.444"/>
+
+  <!-- Shoulder mount to elbow; the radius includes the shoulder-roll cylinder. -->
+  <xacro:capsule_endpoint name="left_upper_arm_capsule_start" parent="left_shoulder_roll_link"
+                          xyz="0 0.003 -0.012"/>
+  <xacro:capsule_endpoint name="right_upper_arm_capsule_start" parent="right_shoulder_roll_link"
+                          xyz="0 -0.003 -0.012"/>
+
+  <!-- Fit to the MuJoCo palm and finger collision boxes over open-to-grasp travel. -->
+  <xacro:capsule_endpoint name="left_hand_capsule_start" parent="left_hand_palm_link"
+                          xyz="0.054 -0.029 0"/>
+  <xacro:capsule_endpoint name="left_hand_capsule_end" parent="left_hand_palm_link"
+                          xyz="0.112 -0.055 -0.007"/>
+  <xacro:capsule_endpoint name="right_hand_capsule_start" parent="right_hand_palm_link"
+                          xyz="0.048 0.033 -0.004"/>
+  <xacro:capsule_endpoint name="right_hand_capsule_end" parent="right_hand_palm_link"
+                          xyz="0.112 0.050 0.008"/>
+</robot>

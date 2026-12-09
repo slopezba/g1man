@@ -4,7 +4,9 @@ import mujoco as mj
 import rclpy
 from geometry_msgs.msg import Point, PoseStamped
 from rclpy.node import Node
+from rclpy.qos import DurabilityPolicy, QoSProfile
 from rclpy.time import Time
+from std_msgs.msg import String
 from tf2_ros import Buffer, TransformException, TransformListener
 from visualization_msgs.msg import Marker, MarkerArray
 
@@ -14,6 +16,7 @@ from zip_tie import HEAD, TIP, quaternion
 class ZipTiePublisher(Node):
     def __init__(self, tie, context, fixed_frame='pelvis'):
         super().__init__('g1_zip_tie', context=context)
+        self.tie = tie
         self.segment_names = tie.segment_names
         self.fixed_frame = fixed_frame
         self.tf_buffer = None
@@ -24,10 +27,19 @@ class ZipTiePublisher(Node):
         self.markers = self.create_publisher(MarkerArray, '/g1/brida/markers', 10)
         self.head_pose = self.create_publisher(PoseStamped, '/g1/brida/head_pose', 10)
         self.tip_pose = self.create_publisher(PoseStamped, '/g1/brida/tip_pose', 10)
+        self.assist = self.create_publisher(
+            String, '/g1/brida/assist',
+            QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
+        self.last_assist_state = None
 
     def publish_geometry(self, model, data):
         if not rclpy.ok(context=self.context):
             return
+        assist_state = self.tie.assist_state(data)
+        if assist_state != self.last_assist_state:
+            left, right = ('true' if engaged else 'false' for engaged in assist_state)
+            self.assist.publish(String(data=f'left={left} right={right}'))
+            self.last_assist_state = assist_state
         if self.tf_buffer is None:
             stamp = self.get_clock().now().to_msg()
         else:

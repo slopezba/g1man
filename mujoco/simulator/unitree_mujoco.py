@@ -75,7 +75,9 @@ def SimulationThread(zip_tie_publisher, hand_publisher, has_hands, zip_tie, tf_e
 
     config.initialize_dds()
     preload = None if zip_tie is None else zip_tie.grasp_preload
-    unitree = UnitreeSdk2Bridge(mj_model, mj_data, grasp=zip_tie is not None, grasp_preload=preload)
+    physics_step = None if zip_tie is None or zip_tie.assist is None else zip_tie.assist.step
+    unitree = UnitreeSdk2Bridge(mj_model, mj_data, grasp=zip_tie is not None,
+                                grasp_preload=preload, physics_step=physics_step)
 
     if config.USE_JOYSTICK:
         unitree.SetupJoystick(device_id=0, js_type=config.JOYSTICK_TYPE)
@@ -167,7 +169,7 @@ def main():
 
     parser = argparse.ArgumentParser(description="Run the G1 MuJoCo simulator.")
     parser.add_argument("--headless", action="store_true", help="Disable the viewer and camera streams.")
-    parser.add_argument("--grasp-assist", action="store_true")
+    parser.add_argument("--grasp-assist", action="store_true", help="Enable zip-tie capture and release.")
     parser.add_argument("--brida-fixed-frame", default="pelvis",
                         help="Wait for this TF frame before publishing the zip tie.")
     parser.add_argument("--scene", choices=["dex3", "zip_tie", "legacy"], default="dex3")

@@ -57,6 +57,35 @@ freshness using the receive time. The KDL base is `torso_link`.
 TPIK has zero active base DOFs and publishes a zero Twist on
 `/g1/cmd_vel` while active.
 
+### Arm limits and capsule clearances
+
+`joint_limits` runs at priority 0 and `self_collision_avoidance` at
+priority 1, ahead of the two pose tasks. Position limits use the intersection
+of the Dex3 URDF and MuJoCo ranges, including MuJoCo's rounding of the wrist
+roll limits to ±1.97222 rad. The URDF specifies 37 rad/s and 25 N·m through
+wrist roll, and 22 rad/s and 5 N·m for wrist pitch and yaw. TPIK caps the
+command at 0.6 rad/s on every arm joint to reduce fast center-of-mass
+shifts during standing teleop. Joint-limit repulsion enters 0.10 rad before
+the bound and targets 0.15 rad inside it, using the CIRTESUB gain of 1 s⁻¹
+for gentle recovery and hysteresis around the activation threshold.
+
+The controller checks 11 capsules covering the upper arms, forearms, wrists,
+Dex3 palm and finger envelopes, chest, head and pelvis. The hand envelopes
+are fitted to the MuJoCo boxes over the open-to-grasp travel. The pelvis
+capsule is fixed to `torso_link` at neutral waist. The legs move independently
+under FastSAC and are outside the two arm chains. The 40 checked pairs include
+cross-arm pairs and arm-to-body pairs. Connected volumes at the shoulders,
+elbows, wrists and torso are excluded where their capsules overlap by design.
+
+Repulsion starts at 45 mm of surface clearance and releases at about 60 mm.
+This leaves 25 mm of approach margin before the 20 mm diagnostic safety
+distance while allowing the nominal bimanual posture. Separation requests
+use a gain of 1.2 s⁻¹ and are capped at 0.08 m/s. Clearance depends on the
+configured capsule approximation and the velocity hierarchy. In RViz,
+enable **G1 Self-Collision Capsules** to view the
+`/task_priority_controller/self_collision_avoidance/capsules` marker array
+in `torso_link`. Active pairs are highlighted red.
+
 Launch renders the URDF once and supplies it to both robot_state_publisher
 and TPIK. On Humble the YAML parser cannot infer a type for `active_base_dofs: []`.
 The build generates a launch parameter file with that entry omitted.
@@ -93,7 +122,12 @@ ros2 launch g1_bringup g1_gcs.launch.py scene:=zip_tie
 
 The left Dex3 fingers pinch the zip tie head, and the right fingers pinch
 the strip 15 cm from its free tip. Set `grasp_assist:=true` on
-`g1_tpik.launch.py` to enable grip welds. RViz shows the tie, the robot and
+`g1_tpik.launch.py` or `g1_sim.launch.py` to enable per-hand capture and release.
+Both grasps start engaged at reset. Each hand releases below 0.60 measured
+closure and can recapture above 0.65 if the feature is inside the palm's
+box and within 18 mm of its nominal position. The transient-local topic
+`/g1/brida/assist` reports both states. See the [simulator README](../../mujoco/README.md#capture-and-release)
+for the capture geometry and force limits. RViz shows the tie, the robot and
 the two interactive targets. Use RB + Y to toggle TPIK, RB + D-pad
 left/right to select and enable a hand, and LB + D-pad left/right to disable
 it. RT closes the selected hand and LT opens it. The sticks command XYZ and
@@ -107,7 +141,7 @@ to disable either window. For headless use, also pass `rviz:=false`. An explicit
 
 Select `/controller_manager` in Controller Manager and activate
 `task_priority_controller` before using the task table. The table lists
-the five configured G1 tasks and supports enable, disable and reorder.
+the six configured G1 tasks and supports enable, disable and reorder.
 The GCS launches the installed `task_priority_kinematic_control_rqt` plugin
 with its empty namespace and remaps its Alpha parameter, task and output
 endpoints to the G1 for this process. The table's services already use root
@@ -134,9 +168,10 @@ The offline check uses the simulator's bridge step and 5 ms timestep with
 FastSAC and no pelvis support. It reports initial pad penetration, then
 measures palm-relative drift, finger velocity RMS, minimum pelvis height and
 MuJoCo warnings during 20 seconds each of standing and repeated arm motion.
-The contact trials open each hand while checking the opposite pinch, then
-replay RT after the right pads briefly release the strip. Each trial prints
-the head height in the pelvis frame every two seconds.
+The release trials open each hand while checking the opposite grasp, then
+replay RT to check recapture. With assist enabled, the check also opens both
+hands and verifies that the head falls to the floor. Each trial prints the
+head height in the pelvis frame every two seconds.
 
 ```bash
 python3 mujoco/simulator/check_zip_tie.py

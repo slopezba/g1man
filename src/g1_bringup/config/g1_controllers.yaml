@@ -46,28 +46,135 @@ task_priority_controller:
     dls_lambda: 0.05
     # Generalized order is left arm then right arm (7 + 7).
     dof_weights: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
-    velocity_limits: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
+    # min(URDF velocity, 0.6 rad/s) for standing teleop and CoM stability.
+    velocity_limits: [0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6]
 
-    task_ids: [joint_limits, left_pose, right_pose, left_nominal, right_nominal]
+    task_ids: [joint_limits, self_collision_avoidance, left_pose, right_pose, left_nominal, right_nominal]
     tasks.joint_limits.plugin: task_priority_kinematic_control/JointLimitsTask
     tasks.joint_limits.enabled: true
     tasks.joint_limits.priority: 0.0
     tasks.joint_limits.alpha: 0.1
     tasks.joint_limits.delta: 0.15
-    tasks.joint_limits.gain_scalar: 0.5
-    tasks.joint_limits.lower_limits: [-3.0892, -1.5882, -2.618, -1.0472, -1.972222054, -1.614429558, -1.614429558, -3.0892, -2.2515, -2.618, -1.0472, -1.972222054, -1.614429558, -1.614429558]
-    tasks.joint_limits.upper_limits: [2.6704, 2.2515, 2.618, 2.0944, 1.972222054, 1.614429558, 1.614429558, 2.6704, 1.5882, 2.618, 2.0944, 1.972222054, 1.614429558, 1.614429558]
+    tasks.joint_limits.gain_scalar: 1.0
+
+    # Position in rad, URDF speed in rad/s and effort in N m.
+    # Use the intersection with the MuJoCo hard ranges (wrist roll rounding).
+    tasks.joint_limits.lower_limits:
+      - -3.0892  # left_shoulder_pitch (37 rad/s, 25 N m)
+      - -1.5882  # left_shoulder_roll (37 rad/s, 25 N m)
+      - -2.618  # left_shoulder_yaw (37 rad/s, 25 N m)
+      - -1.0472  # left_elbow (37 rad/s, 25 N m)
+      - -1.97222  # left_wrist_roll (URDF -1.972222054), 37 rad/s, 25 N m
+      - -1.614429558  # left_wrist_pitch (22 rad/s, 5 N m)
+      - -1.614429558  # left_wrist_yaw (22 rad/s, 5 N m)
+      - -3.0892  # right_shoulder_pitch (37 rad/s, 25 N m)
+      - -2.2515  # right_shoulder_roll (37 rad/s, 25 N m)
+      - -2.618  # right_shoulder_yaw (37 rad/s, 25 N m)
+      - -1.0472  # right_elbow (37 rad/s, 25 N m)
+      - -1.97222  # right_wrist_roll (URDF -1.972222054), 37 rad/s, 25 N m
+      - -1.614429558  # right_wrist_pitch (22 rad/s, 5 N m)
+      - -1.614429558  # right_wrist_yaw (22 rad/s, 5 N m)
+    tasks.joint_limits.upper_limits:
+      - 2.6704  # left_shoulder_pitch
+      - 2.2515  # left_shoulder_roll
+      - 2.618  # left_shoulder_yaw
+      - 2.0944  # left_elbow
+      - 1.97222  # left_wrist_roll (URDF 1.972222054)
+      - 1.614429558  # left_wrist_pitch
+      - 1.614429558  # left_wrist_yaw
+      - 2.6704  # right_shoulder_pitch
+      - 1.5882  # right_shoulder_roll
+      - 2.618  # right_shoulder_yaw
+      - 2.0944  # right_elbow
+      - 1.97222  # right_wrist_roll (URDF 1.972222054)
+      - 1.614429558  # right_wrist_pitch
+      - 1.614429558  # right_wrist_yaw
+
+    tasks.self_collision_avoidance.plugin: task_priority_kinematic_control/SelfCollisionAvoidanceTask
+    tasks.self_collision_avoidance.enabled: true
+    tasks.self_collision_avoidance.priority: 1.0
+    tasks.self_collision_avoidance.group: safety
+    tasks.self_collision_avoidance.safe_distance: 0.020
+    tasks.self_collision_avoidance.activation_distance: 0.045
+    tasks.self_collision_avoidance.release_distance: 0.060
+    tasks.self_collision_avoidance.gain_scalar: 1.2
+    tasks.self_collision_avoidance.max_repulsive_velocity: 0.08
+    tasks.self_collision_avoidance.publish_capsules: true
+    tasks.self_collision_avoidance.capsule_publish_rate: 10.0
+    tasks.self_collision_avoidance.capsule_names:
+      - left_upper_arm
+      - left_forearm
+      - left_wrist
+      - left_hand
+      - right_upper_arm
+      - right_forearm
+      - right_wrist
+      - right_hand
+      - torso
+      - pelvis
+      - head
+    tasks.self_collision_avoidance.capsules.left_upper_arm.start_frame: left_upper_arm_capsule_start
+    tasks.self_collision_avoidance.capsules.left_upper_arm.end_frame: left_elbow_link
+    tasks.self_collision_avoidance.capsules.left_upper_arm.radius: 0.046
+    tasks.self_collision_avoidance.capsules.left_forearm.start_frame: left_elbow_link
+    tasks.self_collision_avoidance.capsules.left_forearm.end_frame: left_wrist_roll_link
+    tasks.self_collision_avoidance.capsules.left_forearm.radius: 0.042
+    tasks.self_collision_avoidance.capsules.left_wrist.start_frame: left_wrist_roll_link
+    tasks.self_collision_avoidance.capsules.left_wrist.end_frame: left_hand_palm_link
+    tasks.self_collision_avoidance.capsules.left_wrist.radius: 0.035
+    tasks.self_collision_avoidance.capsules.left_hand.start_frame: left_hand_capsule_start
+    tasks.self_collision_avoidance.capsules.left_hand.end_frame: left_hand_capsule_end
+    tasks.self_collision_avoidance.capsules.left_hand.radius: 0.064
+    tasks.self_collision_avoidance.capsules.right_upper_arm.start_frame: right_upper_arm_capsule_start
+    tasks.self_collision_avoidance.capsules.right_upper_arm.end_frame: right_elbow_link
+    tasks.self_collision_avoidance.capsules.right_upper_arm.radius: 0.046
+    tasks.self_collision_avoidance.capsules.right_forearm.start_frame: right_elbow_link
+    tasks.self_collision_avoidance.capsules.right_forearm.end_frame: right_wrist_roll_link
+    tasks.self_collision_avoidance.capsules.right_forearm.radius: 0.042
+    tasks.self_collision_avoidance.capsules.right_wrist.start_frame: right_wrist_roll_link
+    tasks.self_collision_avoidance.capsules.right_wrist.end_frame: right_hand_palm_link
+    tasks.self_collision_avoidance.capsules.right_wrist.radius: 0.035
+    tasks.self_collision_avoidance.capsules.right_hand.start_frame: right_hand_capsule_start
+    tasks.self_collision_avoidance.capsules.right_hand.end_frame: right_hand_capsule_end
+    tasks.self_collision_avoidance.capsules.right_hand.radius: 0.066
+    tasks.self_collision_avoidance.capsules.torso.start_frame: torso_capsule_lower
+    tasks.self_collision_avoidance.capsules.torso.end_frame: torso_capsule_upper
+    tasks.self_collision_avoidance.capsules.torso.radius: 0.101
+    tasks.self_collision_avoidance.capsules.pelvis.start_frame: pelvis_capsule_lower
+    tasks.self_collision_avoidance.capsules.pelvis.end_frame: pelvis_capsule_upper
+    tasks.self_collision_avoidance.capsules.pelvis.radius: 0.073
+    tasks.self_collision_avoidance.capsules.head.start_frame: head_capsule_lower
+    tasks.self_collision_avoidance.capsules.head.end_frame: head_capsule_upper
+    tasks.self_collision_avoidance.capsules.head.radius: 0.080
+    # The plugin checks all unordered pairs except these.
+    # Exclude connected body volumes and the shoulder mounts in the torso.
+    tasks.self_collision_avoidance.ignored_collision_pairs:
+      - "torso,pelvis"
+      - "torso,head"
+      - "pelvis,head"
+      - "left_upper_arm,left_forearm"
+      - "left_upper_arm,left_wrist"
+      - "left_forearm,left_wrist"
+      - "left_forearm,left_hand"
+      - "left_wrist,left_hand"
+      - "left_upper_arm,torso"
+      - "right_upper_arm,right_forearm"
+      - "right_upper_arm,right_wrist"
+      - "right_forearm,right_wrist"
+      - "right_forearm,right_hand"
+      - "right_wrist,right_hand"
+      - "right_upper_arm,torso"
 
     tasks.left_pose.plugin: task_priority_kinematic_control/EndEffectorPoseTask
     tasks.left_pose.enabled: true
-    tasks.left_pose.priority: 1.0
+    tasks.left_pose.priority: 2.0
     tasks.left_pose.group: left
     tasks.left_pose.frame_id: left_hand_palm_link
     tasks.left_pose.gain: [1.0, 1.0, 1.0, 0.7, 0.7, 0.7]
 
     tasks.right_pose.plugin: task_priority_kinematic_control/EndEffectorPoseTask
     tasks.right_pose.enabled: true
-    tasks.right_pose.priority: 2.0
+    tasks.right_pose.priority: 3.0
     tasks.right_pose.group: right
     tasks.right_pose.frame_id: right_hand_palm_link
     tasks.right_pose.gain: [1.0, 1.0, 1.0, 0.7, 0.7, 0.7]
@@ -75,7 +182,7 @@ task_priority_controller:
     # Low-priority posture uses the locomotion policy’s nominal arm angles.
     tasks.left_nominal.plugin: task_priority_kinematic_control/JointNominalTask
     tasks.left_nominal.enabled: true
-    tasks.left_nominal.priority: 3.0
+    tasks.left_nominal.priority: 4.0
     tasks.left_nominal.group: left
     tasks.left_nominal.joint_names:
       - left_shoulder_pitch_joint
@@ -89,7 +196,7 @@ task_priority_controller:
     tasks.left_nominal.gain: [0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2]
     tasks.right_nominal.plugin: task_priority_kinematic_control/JointNominalTask
     tasks.right_nominal.enabled: true
-    tasks.right_nominal.priority: 4.0
+    tasks.right_nominal.priority: 5.0
     tasks.right_nominal.group: right
     tasks.right_nominal.joint_names:
       - right_shoulder_pitch_joint

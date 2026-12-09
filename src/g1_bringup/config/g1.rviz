@@ -517,6 +517,17 @@ Visualization Manager:
         Reliability Policy: Reliable
         Value: /g1/brida/markers
       Value: true
+    - Class: rviz_default_plugins/MarkerArray
+      Enabled: false
+      Name: G1 Self-Collision Capsules
+      Namespaces: {}
+      Topic:
+        Depth: 1
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /task_priority_controller/self_collision_avoidance/capsules
+      Value: false
   Enabled: true
   Global Options:
     Background Color: 48; 48; 48
