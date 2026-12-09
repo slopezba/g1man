@@ -69,6 +69,7 @@ def launch_setup(context):
             launch_arguments={
                 'headless': LaunchConfiguration('headless'),
                 'scene': LaunchConfiguration('scene'),
+                'no_hand_joint_states': LaunchConfiguration('no_hand_joint_states'),
             }.items(),
         ),
         Node(
@@ -130,7 +131,8 @@ def generate_launch_description():
         DeclareLaunchArgument('rviz', default_value='false'),
         DeclareLaunchArgument('markers', default_value=LaunchConfiguration('rviz')),
         DeclareLaunchArgument('publish_world_tf', default_value='true'),
-        DeclareLaunchArgument('scene', default_value='default', choices=['default', 'zip_tie']),
+        DeclareLaunchArgument('scene', default_value='dex3', choices=['dex3', 'zip_tie', 'legacy']),
+        DeclareLaunchArgument('no_hand_joint_states', default_value='false'),
         DeclareLaunchArgument('headless', default_value='false'),
         OpaqueFunction(function=launch_setup),
     ])

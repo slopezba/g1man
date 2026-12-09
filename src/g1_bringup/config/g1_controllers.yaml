@@ -18,8 +18,8 @@ task_priority_controller:
     backend_plugin: task_priority_kinematic_control/KDLKinematicsBackend
     base_frame: torso_link
     world_frame: world
-    left_tip_frame: left_rubber_hand
-    right_tip_frame: right_rubber_hand
+    left_tip_frame: left_hand_palm_link
+    right_tip_frame: right_hand_palm_link
     left_arm_joints:
       - left_shoulder_pitch_joint
       - left_shoulder_roll_joint
@@ -62,14 +62,14 @@ task_priority_controller:
     tasks.left_pose.enabled: true
     tasks.left_pose.priority: 1.0
     tasks.left_pose.group: left
-    tasks.left_pose.frame_id: left_rubber_hand
+    tasks.left_pose.frame_id: left_hand_palm_link
     tasks.left_pose.gain: [1.0, 1.0, 1.0, 0.7, 0.7, 0.7]
 
     tasks.right_pose.plugin: task_priority_kinematic_control/EndEffectorPoseTask
     tasks.right_pose.enabled: true
     tasks.right_pose.priority: 2.0
     tasks.right_pose.group: right
-    tasks.right_pose.frame_id: right_rubber_hand
+    tasks.right_pose.frame_id: right_hand_palm_link
     tasks.right_pose.gain: [1.0, 1.0, 1.0, 0.7, 0.7, 0.7]
 
     # Low-priority posture uses the locomotion policy’s nominal arm angles.

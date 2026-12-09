@@ -3,6 +3,7 @@ import numpy as np
 import pygame
 import sys
 import struct
+import time
 
 from unitree_sdk2py.core.channel import ChannelSubscriber, ChannelPublisher
 
@@ -13,8 +14,11 @@ from unitree_sdk2py.idl.default import unitree_go_msg_dds__WirelessController_
 from unitree_sdk2py.utils.thread import RecurrentThread
 
 import config
+from standing_pose import BODY_MOTOR_COUNT, FINGER_ORDER, HAND_ANGLES, HAND_KD, HAND_KP, HAND_SIDES
+
 if config.ROBOT=="g1":
-    from unitree_sdk2py.idl.unitree_hg.msg.dds_ import LowCmd_
+    from unitree_sdk2py.idl.unitree_hg.msg.dds_ import HandCmd_, HandState_, LowCmd_
+    from unitree_sdk2py.idl.default import unitree_hg_msg_dds__HandState_
     from unitree_sdk2py.idl.unitree_hg.msg.dds_ import LowState_
     from unitree_sdk2py.idl.default import unitree_hg_msg_dds__LowState_ as LowState_default
 else:
@@ -29,7 +33,7 @@ TOPIC_WIRELESS_CONTROLLER = "rt/wirelesscontroller"
 
 MOTOR_SENSOR_NUM = 3
 NUM_MOTOR_IDL_GO = 20
-NUM_MOTOR_IDL_HG = 35
+HAND_COMMAND_TIMEOUT = 0.5
 
 class UnitreeSdk2Bridge:
 
@@ -39,6 +43,7 @@ class UnitreeSdk2Bridge:
 
         self.num_motor = self.mj_model.nu
         self.dim_motor_sensor = MOTOR_SENSOR_NUM * self.num_motor
+        self.num_body_motor = min(self.num_motor, BODY_MOTOR_COUNT) if config.ROBOT == "g1" else self.num_motor
         self.have_imu = False
         self.have_frame_sensor = False
         self.dt = self.mj_model.opt.timestep
@@ -53,9 +58,17 @@ class UnitreeSdk2Bridge:
                 self.mj_model, mujoco._enums.mjtObj.mjOBJ_SENSOR, i
             )
             if name == "imu_quat":
-                self.have_imu_ = True
+                self.have_imu = True
             if name == "frame_pos":
-                self.have_frame_sensor_ = True
+                self.have_frame_sensor = True
+
+        self.hands = []
+        if config.ROBOT == "g1" and self.num_motor == BODY_MOTOR_COUNT + len(HAND_ANGLES):
+            for index, side in enumerate(HAND_SIDES):
+                start = BODY_MOTOR_COUNT + index * len(FINGER_ORDER)
+                self.hands.append(Dex3Hand(side, start, HAND_ANGLES[
+                    index * len(FINGER_ORDER):(index + 1) * len(FINGER_ORDER)
+                ]))
 
         # Unitree sdk2 message
         self.low_state = LowState_default()
@@ -111,7 +124,7 @@ class UnitreeSdk2Bridge:
 
     def LowCmdHandler(self, msg: LowCmd_):
         if self.mj_data != None:
-            for i in range(self.num_motor):
+            for i in range(self.num_body_motor):
                 self.mj_data.ctrl[i] = (
                     msg.motor_cmd[i].tau
                     + msg.motor_cmd[i].kp
@@ -126,7 +139,7 @@ class UnitreeSdk2Bridge:
 
     def PublishLowState(self):
         if self.mj_data != None:
-            for i in range(self.num_motor):
+            for i in range(self.num_body_motor):
                 self.low_state.motor_state[i].q = self.mj_data.sensordata[i]
                 self.low_state.motor_state[i].dq = self.mj_data.sensordata[
                     i + self.num_motor
@@ -135,7 +148,7 @@ class UnitreeSdk2Bridge:
                     i + 2 * self.num_motor
                 ]
 
-            if self.have_frame_sensor_:
+            if self.have_imu:
 
                 self.low_state.imu_state.quaternion[0] = self.mj_data.sensordata[
                     self.dim_motor_sensor + 0
@@ -223,10 +236,17 @@ class UnitreeSdk2Bridge:
                 self.low_state.wireless_remote[20:24] = packs[3]
 
             self.low_state_puber.Write(self.low_state)
+            for hand in self.hands:
+                hand.publish_state(self.mj_data.sensordata, self.num_motor)
+
+    def apply_hand_controls(self):
+        now = time.monotonic()
+        for hand in self.hands:
+            hand.apply_control(self.mj_data, self.num_motor, now)
 
     def PublishHighState(self):
 
-        if self.mj_data != None:
+        if self.mj_data is not None and self.have_frame_sensor:
             self.high_state.position[0] = self.mj_data.sensordata[
                 self.dim_motor_sensor + 10
             ]
@@ -396,6 +416,40 @@ class UnitreeSdk2Bridge:
                 )
             index = index + self.mj_model.sensor_dim[i]
         print(" ")
+
+
+class Dex3Hand:
+    def __init__(self, side, start, angles):
+        self.motors = slice(start, start + len(FINGER_ORDER))
+        self.angles = np.asarray(angles)
+        self.command = None
+        self.state = unitree_hg_msg_dds__HandState_()
+        self.publisher = ChannelPublisher(f"rt/dex3/{side}/state", HandState_)
+        self.publisher.Init()
+        self.subscriber = ChannelSubscriber(f"rt/dex3/{side}/cmd", HandCmd_)
+        self.subscriber.Init(self.receive_command, 10)
+
+    def receive_command(self, message):
+        if len(message.motor_cmd) == len(FINGER_ORDER):
+            self.command = (time.monotonic(), message.motor_cmd)
+
+    def apply_control(self, data, num_motor, now):
+        start, stop = self.motors.start, self.motors.stop
+        q = data.sensordata[self.motors]
+        dq = data.sensordata[start + num_motor:stop + num_motor]
+        command = self.command
+        if command is None or now - command[0] >= HAND_COMMAND_TIMEOUT:
+            data.ctrl[self.motors] = HAND_KP * (self.angles - q) - HAND_KD * dq
+            return
+        for index, (motor, position, velocity) in enumerate(zip(command[1], q, dq), start):
+            data.ctrl[index] = motor.tau + motor.kp * (motor.q - position) + motor.kd * (motor.dq - velocity)
+
+    def publish_state(self, sensors, num_motor):
+        for index, motor in enumerate(self.state.motor_state, self.motors.start):
+            motor.q = float(sensors[index])
+            motor.dq = float(sensors[index + num_motor])
+            motor.tau_est = float(sensors[index + 2 * num_motor])
+        self.publisher.Write(self.state)
 
 
 class ElasticBand:

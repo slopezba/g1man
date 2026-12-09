@@ -7,7 +7,7 @@ import mujoco as mj
 import numpy as np
 
 from config import ROBOT_SCENE, SIMULATE_DT
-from standing_pose import STANDING_ANGLES
+from standing_pose import BODY_MOTOR_COUNT, HAND_ANGLES, HAND_KD, HAND_KP, STANDING_ANGLES
 from zip_tie import GRASP_SITES, HEAD, ZipTie
 
 
@@ -30,7 +30,11 @@ def main():
     segment_ids = [model.body(name).id for name in tie.segment_names]
     velocity = np.empty(6)
     for _ in range(round(3 / SIMULATE_DT)):
-        data.ctrl[:] = 70 * (STANDING_ANGLES - data.qpos[tie.motor_qpos]) - 4 * data.qvel[tie.motor_dofs]
+        body = slice(BODY_MOTOR_COUNT)
+        hands = slice(BODY_MOTOR_COUNT, None)
+        data.ctrl[body] = 70 * (STANDING_ANGLES - data.qpos[tie.motor_qpos[body]]) - 4 * data.qvel[tie.motor_dofs[body]]
+        data.ctrl[hands] = (HAND_KP * (HAND_ANGLES - data.qpos[tie.motor_qpos[hands]])
+                            - HAND_KD * data.qvel[tie.motor_dofs[hands]])
         # An external upright support isolates the grasp from balance control.
         data.qfrc_applied[:3] = 1000 * (model.qpos0[:3] - data.qpos[:3]) - 120 * data.qvel[:3]
         data.qfrc_applied[3:6] = -70 * data.qpos[4:7] - 5 * data.qvel[3:6]

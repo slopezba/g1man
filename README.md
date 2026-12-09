@@ -52,6 +52,18 @@ The simulation build in this repository includes `g1_sim` and the `unitree_api`,
 
 Start the installed simulation with `ros2 launch g1_sim g1_sim.launch.py`. The FastSAC policy owns the legs and waist. Publish arm commands to `/arm_sdk` for joints 15–28 with the blend weight in `motor_cmd[29].q`, and send pelvis-frame base velocity as a Twist on `/g1/cmd_vel`.
 
+### Dex3 simulation
+
+The default `scene:=dex3` runs the G1 with Dex3 hands on a plain floor.
+Use `scene:=zip_tie` to add the bimanually welded tie or `scene:=legacy`
+for the original rubber-hand scene with objects and terrain.
+
+Each side uses `rt/dex3/<side>/cmd` and `rt/dex3/<side>/state`, where
+`<side>` is `left` or `right`. DDS slots 0–6 are `thumb_0`, `thumb_1`,
+`thumb_2`, `middle_0`, `middle_1`, `index_0`, `index_1`. The matching
+MuJoCo indices are 29–35 on the left and 36–42 on the right. Finger positions
+are also available on `/joint_states`. See the [simulator README](mujoco/README.md).
+
 ### Bimanual zip tie and G1 GCS
 
 With the workspace sourced in both terminals and the same DDS settings, run the

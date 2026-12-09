@@ -1,5 +1,7 @@
 /task_priority_target_markers:
   ros__parameters:
+    # left_pose and right_pose target the Dex3 palm links via g1_controllers.yaml.
+    # Interactive target poses are expressed in world.
     target_task_ids: [left_pose, right_pose]
     world_frame: world
     task_topic_prefix: /task_priority/tasks

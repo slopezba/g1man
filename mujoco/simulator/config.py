@@ -1,7 +1,7 @@
 import os
 
 ROBOT = "g1" # Robot name, "go2", "b2", "b2w", "h1", "go2w", "g1" 
-ROBOT_SCENE = "scene.xml" # Robot scene
+ROBOT_SCENE = "scene_dex3.xml"
 DOMAIN_ID = int(os.environ.get("ROS_DOMAIN_ID", "1"))
 INTERFACE = os.environ.get("G1_DDS_INTERFACE")
 

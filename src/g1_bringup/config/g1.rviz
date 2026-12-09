@@ -112,7 +112,7 @@ Visualization Manager:
           Show Axes: false
           Show Trail: false
           Value: true
-        left_rubber_hand:
+        left_hand_palm_link:
           Alpha: 1
           Show Axes: false
           Show Trail: false
@@ -242,7 +242,7 @@ Visualization Manager:
           Show Axes: false
           Show Trail: false
           Value: true
-        right_rubber_hand:
+        right_hand_palm_link:
           Alpha: 1
           Show Axes: false
           Show Trail: false
@@ -343,7 +343,7 @@ Visualization Manager:
           Value: true
         left_knee_link:
           Value: true
-        left_rubber_hand:
+        left_hand_palm_link:
           Value: true
         left_shoulder_pitch_link:
           Value: true
@@ -399,7 +399,7 @@ Visualization Manager:
           Value: true
         right_knee_link:
           Value: true
-        right_rubber_hand:
+        right_hand_palm_link:
           Value: true
         right_shoulder_pitch_link:
           Value: true
@@ -490,7 +490,7 @@ Visualization Manager:
                           left_wrist_roll_link:
                             left_wrist_pitch_link:
                               left_wrist_yaw_link:
-                                left_rubber_hand:
+                                left_hand_palm_link:
                                   left_hand_point_contact:
                                     {}
                   logo_link:
@@ -505,7 +505,7 @@ Visualization Manager:
                           right_wrist_roll_link:
                             right_wrist_pitch_link:
                               right_wrist_yaw_link:
-                                right_rubber_hand:
+                                right_hand_palm_link:
                                   right_hand_point_contact:
                                     {}
       Update Interval: 0

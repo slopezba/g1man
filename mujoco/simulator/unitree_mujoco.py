@@ -13,13 +13,23 @@ import threading
 from unitree_sdk2py_bridge import UnitreeSdk2Bridge, ElasticBand
 
 import config
+from standing_pose import HAND_ANGLES, STANDING_ANGLES
 
 
 locker = threading.Lock()
 stopping = False
 
 
-def ResetServerThread(zip_tie):
+def place_dex3_standing():
+    joints = mj_model.actuator_trnid[:, 0]
+    mj_data.qpos[2:7] = mj_model.qpos0[2:7]
+    mj_data.qpos[mj_model.jnt_qposadr[joints]] = STANDING_ANGLES + HAND_ANGLES
+    mj_data.qvel[:] = 0
+    mj_data.qacc_warmstart[:] = 0
+    mujoco.mj_forward(mj_model, mj_data)
+
+
+def ResetServerThread(zip_tie, has_hands):
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         sock.bind(('127.0.0.1', 6005))
@@ -34,6 +44,9 @@ def ResetServerThread(zip_tie):
                     with locker:
                         if zip_tie is not None:
                             zip_tie.place_standing(mj_data)
+                            continue
+                        if has_hands:
+                            place_dex3_standing()
                             continue
                         # 1. Elevamos a la altura de la cadera (Mantenemos X e Y)
                         mj_data.qpos[2] = 0.793
@@ -57,7 +70,7 @@ def ResetServerThread(zip_tie):
                 print(f"[ERROR] Fallo en el teletransporte de MuJoCo: {e}")
 
 
-def SimulationThread(zip_tie_publisher):
+def SimulationThread(zip_tie_publisher, hand_publisher, has_hands):
     global mj_data, mj_model
 
     config.initialize_dds()
@@ -80,10 +93,14 @@ def SimulationThread(zip_tie_publisher):
                     )
             # Keep the fitted standing pose until FastSAC has read LowState
             # and sent its first motor command.
-            if zip_tie_publisher is None or unitree.received_low_cmd:
+            if not has_hands or unitree.received_low_cmd:
+                unitree.apply_hand_controls()
                 mujoco.mj_step(mj_model, mj_data)
-            if zip_tie_publisher is not None and step_start >= next_publication:
-                zip_tie_publisher.publish_geometry(mj_model, mj_data)
+            if step_start >= next_publication:
+                if zip_tie_publisher is not None:
+                    zip_tie_publisher.publish_geometry(mj_model, mj_data)
+                if hand_publisher is not None:
+                    hand_publisher.publish_positions(mj_data)
                 next_publication = step_start + 1.0 / 30.0
 
         time_until_next_step = mj_model.opt.timestep - (
@@ -149,12 +166,16 @@ def main():
 
     parser = argparse.ArgumentParser(description="Run the G1 MuJoCo simulator.")
     parser.add_argument("--headless", action="store_true", help="Disable the viewer and camera streams.")
-    parser.add_argument("--scene", choices=["default", "zip_tie"], default="default")
+    parser.add_argument("--scene", choices=["dex3", "zip_tie", "legacy"], default="dex3")
+    parser.add_argument("--no-hand-joint-states", action="store_true",
+                        help="Disable the Dex3 finger publisher on /joint_states.")
     args = parser.parse_args()
     signal.signal(signal.SIGINT, request_stop)
     signal.signal(signal.SIGTERM, request_stop)
 
-    scene_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), config.ROBOT_SCENE)
+    has_hands = args.scene != "legacy"
+    scene_file = config.ROBOT_SCENE if has_hands else "scene.xml"
+    scene_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), scene_file)
     zip_tie = None
     if args.scene == "zip_tie":
         from zip_tie import ZipTie
@@ -163,9 +184,12 @@ def main():
         mj_model = zip_tie.model
     else:
         mj_model = mujoco.MjModel.from_xml_path(scene_path)
+    mj_model.opt.timestep = config.SIMULATE_DT
     mj_data = mujoco.MjData(mj_model)
     if zip_tie is not None:
         zip_tie.place_standing(mj_data)
+    elif has_hands:
+        place_dex3_standing()
 
     viewer = None
     if config.ENABLE_ELASTIC_BAND:
@@ -181,11 +205,9 @@ def main():
     elif not args.headless:
         viewer = mujoco.viewer.launch_passive(mj_model, mj_data)
 
-    mj_model.opt.timestep = config.SIMULATE_DT
-
     time.sleep(0.2)
 
-    workers = [Thread(target=ResetServerThread, args=(zip_tie,), daemon=True)]
+    workers = [Thread(target=ResetServerThread, args=(zip_tie, has_hands), daemon=True)]
     if viewer is not None:
         workers.extend([
             Thread(target=PhysicsViewerThread, daemon=True),
@@ -194,28 +216,37 @@ def main():
     for worker in workers:
         worker.start()
 
-    publisher = None
+    zip_tie_publisher = None
+    hand_publisher = None
+    publish_hands = has_hands and not args.no_hand_joint_states
     ros_context = None
     try:
-        if zip_tie is not None and not stopping:
+        if (zip_tie is not None or publish_hands) and not stopping:
             import rclpy
             from rclpy.signals import SignalHandlerOptions
-            from zip_tie_ros import ZipTiePublisher
 
             ros_context = rclpy.Context()
             rclpy.init(context=ros_context, domain_id=config.DOMAIN_ID,
                        signal_handler_options=SignalHandlerOptions.NO)
-            publisher = ZipTiePublisher(zip_tie, context=ros_context)
+            if zip_tie is not None:
+                from zip_tie_ros import ZipTiePublisher
+
+                zip_tie_publisher = ZipTiePublisher(zip_tie, context=ros_context)
+            if publish_hands:
+                from hand_joint_states import HandJointStatePublisher
+
+                hand_publisher = HandJointStatePublisher(mj_model, context=ros_context)
         if not stopping:
-            SimulationThread(publisher)
+            SimulationThread(zip_tie_publisher, hand_publisher, has_hands)
     finally:
         stopping = True
         for worker in workers:
             worker.join(timeout=0.5)
         if viewer is not None:
             viewer.close()
-        if publisher is not None:
-            publisher.destroy_node()
+        for publisher in (zip_tie_publisher, hand_publisher):
+            if publisher is not None:
+                publisher.destroy_node()
         if ros_context is not None:
             ros_context.try_shutdown()
 

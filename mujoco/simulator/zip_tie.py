@@ -9,14 +9,14 @@ import mujoco as mj
 import numpy as np
 
 if __package__:
-    from .standing_pose import STANDING_ANGLES
+    from .standing_pose import HAND_ANGLES, STANDING_ANGLES
 else:
-    from standing_pose import STANDING_ANGLES
+    from standing_pose import HAND_ANGLES, STANDING_ANGLES
 
 HEAD = 'brida_head'
 TIP = 'brida_tip'
-HANDS = ('left_wrist_yaw_link', 'right_wrist_yaw_link')
-HAND_OFFSETS = ((0.0415, 0.003, 0), (0.0415, -0.003, 0))
+HANDS = ('left_hand_palm_link', 'right_hand_palm_link')
+HAND_OFFSETS = ((0.118, -0.040, 0), (0.118, 0.040, 0))
 GRASP_SITES = (('brida_left_hand', HEAD), ('brida_right_hand', 'brida_grip'))
 
 
@@ -172,11 +172,11 @@ class ZipTie:
         # Derive the local hand-site orientations at the fitted standing pose.
         model = spec.compile()
         data = mj.MjData(model)
-        data.qpos[motor_addresses(model)[0]] = STANDING_ANGLES
+        data.qpos[motor_addresses(model)[0]] = STANDING_ANGLES + HAND_ANGLES
         mj.mj_forward(model, data)
-        wrists = [data.body(name) for name in HANDS]
-        left, right = [wrist.xpos + wrist.xmat.reshape(3, 3) @ offset
-                       for wrist, offset in zip(wrists, HAND_OFFSETS)]
+        palms = [data.body(name) for name in HANDS]
+        left, right = [palm.xpos + palm.xmat.reshape(3, 3) @ offset
+                       for palm, offset in zip(palms, HAND_OFFSETS)]
         rotation, self.angles = initial_shape(
             left, right, root_offset, np.array([length] * grip_index + [grip_offset]), len(segments),
         )
@@ -184,9 +184,9 @@ class ZipTie:
         for name, angle in zip(self.segment_names, self.angles):
             data.joint(f'{name}_0').qpos[0] = angle
         mj.mj_forward(model, data)
-        for wrist, offset, (hand_site, tie_site) in zip(wrists, HAND_OFFSETS, GRASP_SITES):
-            orientation = wrist.xmat.reshape(3, 3).T @ data.site(tie_site).xmat.reshape(3, 3)
-            spec.body(wrist.name).add_site(name=hand_site, pos=offset, quat=quaternion(orientation),
+        for palm, offset, (hand_site, tie_site) in zip(palms, HAND_OFFSETS, GRASP_SITES):
+            orientation = palm.xmat.reshape(3, 3).T @ data.site(tie_site).xmat.reshape(3, 3)
+            spec.body(palm.name).add_site(name=hand_site, pos=offset, quat=quaternion(orientation),
                                      rgba=[0, 0, 0, 0])
             spec.add_equality(name=f'{hand_site}_weld', type=mj.mjtEq.mjEQ_WELD,
                               objtype=mj.mjtObj.mjOBJ_SITE, name1=hand_site, name2=tie_site,
@@ -198,7 +198,7 @@ class ZipTie:
     def place_standing(self, data):
         """Place the robot and fit both grasps, preserving the base XY position."""
         data.qpos[2:7] = self.model.qpos0[2:7]
-        data.qpos[self.motor_qpos] = STANDING_ANGLES
+        data.qpos[self.motor_qpos] = STANDING_ANGLES + HAND_ANGLES
         data.qvel[:] = 0
         data.qacc_warmstart[:] = 0
         data.eq_active[:] = self.model.eq_active0

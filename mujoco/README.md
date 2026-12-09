@@ -30,7 +30,7 @@ ros2 launch g1_sim g1_sim.launch.py
 
 To pin the SDK to an interface, set `G1_DDS_INTERFACE` to an explicit name such as `wlp49s0` or `lo`, and configure ROS clients to use the same interface via `CYCLONEDDS_URI`. Loopback can prevent multicast discovery. To share a custom Cyclone DDS configuration between the SDK and ROS, leave `G1_DDS_INTERFACE` unset or empty and set `CYCLONEDDS_URI` in both environments.
 
-Launch arguments are `cmd_vel_topic` (default `/g1/cmd_vel`), `legacy_udp_arms`, `publish_joint_states`, `perception_bridge`, and `headless`. All boolean arguments default to `false`. Let the ros2_control joint state broadcaster publish `/joint_states` when using ros2_control. Headless mode runs the physics and DDS bridge without the viewer or camera streams. With the viewer running, `perception_bridge:=true` publishes `/camera/depth/color/points` from the simulated camera, and `python3 mujoco/vision.py` displays the RGB stream.
+Launch arguments are `cmd_vel_topic` (default `/g1/cmd_vel`), `legacy_udp_arms`, `publish_joint_states`, `perception_bridge`, and `headless`. All boolean arguments default to `false`. With ros2_control, let the joint state broadcaster publish the body joints. Headless mode runs the physics and DDS bridge without the viewer or camera streams. With the viewer running, `perception_bridge:=true` publishes `/camera/depth/color/points` from the simulated camera, and `python3 mujoco/vision.py` displays the RGB stream.
 
 To start MuJoCo and the policy directly from the repository root, run `python3 mujoco/run_sim_ai_g1.py`. The script accepts the corresponding CLI options, such as `--headless` and `--cmd-vel-topic /cmd_vel`. The policy node also declares the ROS parameter `cmd_vel_topic` for startup configuration.
 
@@ -40,3 +40,24 @@ To start MuJoCo and the policy directly from the repository root, run `python3 m
 - Publish `geometry_msgs/msg/Twist` to `/g1/cmd_vel`. The policy uses pelvis-frame `linear.x`, `linear.y`, and `angular.z`. These are clipped to [−0.4, 0.6] m/s, [−0.3, 0.3] m/s, and [−0.6, 0.6] rad/s, respectively. A first-order filter smooths the command, and the target returns to zero 0.5 s after the last Twist.
 - TCP port 6000 still accepts `w`, `a`, `s`, `d`, `q`, `e`, and `stop` from the keyboard client in `camera/g1_client_mujoco.py`. The latest input source sets the velocity target. Keyboard commands persist until another input or a reset.
 - Existing IK and emotion scripts can send arm targets to UDP port 9876 with `legacy_udp_arms:=true`. A positive arm SDK weight takes priority over UDP.
+
+
+## Dex3 hands and scenes
+
+Use `scene:=dex3` (the default) for the G1 with Dex3 hands on a plain floor.
+`scene:=zip_tie` adds the articulated zip tie, with its head welded in front of
+the left palm and the strip welded 10 cm from its tip in front of the right
+palm. `scene:=legacy` selects the rubber-hand robot with the original objects
+and terrain. The direct simulator accepts the same names with `--scene`.
+
+`rt/lowcmd` and `rt/lowstate` use the 29 body motors at indices 0–28.
+Each Dex3 hand subscribes to `rt/dex3/<side>/cmd` (`HandCmd_`) and publishes
+`rt/dex3/<side>/state` (`HandState_`) at the low-state rate. Use `left` or
+`right` for `<side>`. Slots 0–6 per hand are `thumb_0`, `thumb_1`, `thumb_2`,
+`middle_0`, `middle_1`, `index_0`, `index_1`. The MuJoCo actuator indices
+are 29–35 for the left hand and 36–42 for the right. Each hand returns to
+its slightly open PD target after 0.5 s without a command.
+
+The simulator publishes the 14 finger positions on `/joint_states` at
+about 30 Hz. Pass `--no-hand-joint-states` to the simulator or
+`no_hand_joint_states:=true` to the launch file to disable this publisher.

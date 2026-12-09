@@ -64,6 +64,24 @@ Bringup loads TPIK, sets a typed empty integer array on its parameter
 service, then configures it to inactive.
 
 
+## Dex3 description and simulation
+
+The robot description uses the Dex3 URDF. Each arm's seven-joint TPIK chain
+runs from `torso_link` to `left_hand_palm_link` or `right_hand_palm_link`.
+ros2_control provides the 29 body joints. The Dex3 simulator adds the finger
+positions to `/joint_states` at about 30 Hz. Set `no_hand_joint_states:=true`
+to disable that publisher.
+
+The default `scene:=dex3` has the robot and a floor. Select `scene:=zip_tie`
+to add the tie or `scene:=legacy` for the older rubber-hand simulation with
+objects and terrain. Bringup uses the Dex3 description across these choices.
+
+Send `HandCmd_` on `rt/dex3/left/cmd` or `rt/dex3/right/cmd` and read
+`HandState_` on `rt/dex3/left/state` or `rt/dex3/right/state`. The seven
+slots on each side are `thumb_0`, `thumb_1`, `thumb_2`, `middle_0`,
+`middle_1`, `index_0`, `index_1`. Their MuJoCo actuator indices are 29–35
+on the left and 36–42 on the right, after the 29 body actuators.
+
 ## Bimanual zip tie and ground-control station
 
 Run these commands in separate terminals with the same workspace and DDS settings.
@@ -73,8 +91,8 @@ ros2 launch g1_bringup g1_tpik.launch.py scene:=zip_tie
 ros2 launch g1_bringup g1_gcs.launch.py
 ```
 
-The simulator attaches the zip tie head to the left rubber hand and the strip
-10 cm from its free tip to the right rubber hand. RViz shows the tie, the robot
+The simulator attaches the zip tie head to the left Dex3 palm and the strip
+10 cm from its free tip to the right Dex3 palm. RViz shows the tie, the robot
 and the two interactive targets. Use RB + Y to toggle TPIK, RB + D-pad
 left/right to select and enable a hand, and LB + D-pad left/right to disable
 it. The sticks command XYZ and yaw, and LB + right stick commands roll and

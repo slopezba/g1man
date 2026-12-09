@@ -22,6 +22,9 @@ def start_simulation(context):
     if IfCondition(LaunchConfiguration('headless')).evaluate(context):
         sim_cmd.append('--headless')
 
+    if IfCondition(LaunchConfiguration('no_hand_joint_states')).evaluate(context):
+        sim_cmd.append('--no-hand-joint-states')
+
     for option in ('legacy_udp_arms', 'perception_bridge', 'publish_joint_states'):
         if IfCondition(LaunchConfiguration(option)).evaluate(context):
             policy_cmd.append('--' + option.replace('_', '-'))
@@ -38,7 +41,8 @@ def generate_launch_description():
         DeclareLaunchArgument('legacy_udp_arms', default_value='false'),
         DeclareLaunchArgument('perception_bridge', default_value='false'),
         DeclareLaunchArgument('publish_joint_states', default_value='false'),
-        DeclareLaunchArgument('scene', default_value='default', choices=['default', 'zip_tie']),
+        DeclareLaunchArgument('scene', default_value='dex3', choices=['dex3', 'zip_tie', 'legacy']),
+        DeclareLaunchArgument('no_hand_joint_states', default_value='false'),
         DeclareLaunchArgument('headless', default_value='false'),
         OpaqueFunction(function=start_simulation),
     ])
