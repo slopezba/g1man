@@ -15,14 +15,15 @@
   <xacro:capsule_endpoint name="torso_capsule_upper" parent="torso_link" xyz="0.008 0 0.220"/>
   <xacro:capsule_endpoint name="pelvis_capsule_lower" parent="torso_link" xyz="0.002 0 -0.135"/>
   <xacro:capsule_endpoint name="pelvis_capsule_upper" parent="torso_link" xyz="0.002 0 -0.056"/>
-  <xacro:capsule_endpoint name="head_capsule_lower" parent="head_link" xyz="0.004 0 0.377"/>
-  <xacro:capsule_endpoint name="head_capsule_upper" parent="head_link" xyz="0.004 0 0.444"/>
+  <xacro:capsule_endpoint name="head_capsule_lower" parent="head_link" xyz="0.004 0 0.415"/>
+  <xacro:capsule_endpoint name="head_capsule_upper" parent="head_link" xyz="0.004 0 0.450"/>
 
-  <!-- Shoulder mount to elbow; the radius includes the shoulder-roll cylinder. -->
+  <!-- Below the shoulder mount to the elbow: the mount cannot reach the head, and starting there
+       kept the upper arm permanently close to the head capsule. -->
   <xacro:capsule_endpoint name="left_upper_arm_capsule_start" parent="left_shoulder_roll_link"
-                          xyz="0 0.003 -0.012"/>
+                          xyz="0 0.003 -0.050"/>
   <xacro:capsule_endpoint name="right_upper_arm_capsule_start" parent="right_shoulder_roll_link"
-                          xyz="0 -0.003 -0.012"/>
+                          xyz="0 -0.003 -0.050"/>
 
   <!-- Fit to the MuJoCo palm and finger collision boxes over open-to-grasp travel. -->
   <xacro:capsule_endpoint name="left_hand_capsule_start" parent="left_hand_palm_link"

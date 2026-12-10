@@ -115,7 +115,7 @@ task_priority_controller:
       - head
     tasks.self_collision_avoidance.capsules.left_upper_arm.start_frame: left_upper_arm_capsule_start
     tasks.self_collision_avoidance.capsules.left_upper_arm.end_frame: left_elbow_link
-    tasks.self_collision_avoidance.capsules.left_upper_arm.radius: 0.046
+    tasks.self_collision_avoidance.capsules.left_upper_arm.radius: 0.043
     tasks.self_collision_avoidance.capsules.left_forearm.start_frame: left_elbow_link
     tasks.self_collision_avoidance.capsules.left_forearm.end_frame: left_wrist_roll_link
     tasks.self_collision_avoidance.capsules.left_forearm.radius: 0.042
@@ -127,7 +127,7 @@ task_priority_controller:
     tasks.self_collision_avoidance.capsules.left_hand.radius: 0.064
     tasks.self_collision_avoidance.capsules.right_upper_arm.start_frame: right_upper_arm_capsule_start
     tasks.self_collision_avoidance.capsules.right_upper_arm.end_frame: right_elbow_link
-    tasks.self_collision_avoidance.capsules.right_upper_arm.radius: 0.046
+    tasks.self_collision_avoidance.capsules.right_upper_arm.radius: 0.043
     tasks.self_collision_avoidance.capsules.right_forearm.start_frame: right_elbow_link
     tasks.self_collision_avoidance.capsules.right_forearm.end_frame: right_wrist_roll_link
     tasks.self_collision_avoidance.capsules.right_forearm.radius: 0.042
