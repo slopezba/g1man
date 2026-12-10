@@ -49,7 +49,8 @@ task_priority_controller:
     # min(URDF velocity, 0.6 rad/s) for standing teleop and CoM stability.
     velocity_limits: [0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6]
 
-    task_ids: [joint_limits, self_collision_avoidance, left_pose, right_pose, left_nominal, right_nominal]
+    task_ids: [joint_limits, self_collision_avoidance, Facing_max_distance, left_pose, right_pose,
+               Facing_pointing, Facing_roll, Facing_distance, left_nominal, right_nominal]
     tasks.joint_limits.plugin: task_priority_kinematic_control/JointLimitsTask
     tasks.joint_limits.enabled: true
     tasks.joint_limits.priority: 0.0
@@ -165,24 +166,87 @@ task_priority_controller:
       - "right_wrist,right_hand"
       - "right_upper_arm,torso"
 
+    # Cap the slot-to-tip separation before the pose tasks.
+    tasks.Facing_max_distance.plugin: task_priority_kinematic_control/FacingDistanceTask
+    tasks.Facing_max_distance.enabled: false
+    tasks.Facing_max_distance.priority: 2.0
+    tasks.Facing_max_distance.group: bimanual
+    tasks.Facing_max_distance.left_frame: left_hand_palm_link
+    tasks.Facing_max_distance.right_frame: right_hand_palm_link
+    tasks.Facing_max_distance.left_pointing_axis: [0.0, 0.0, -1.0]
+    tasks.Facing_max_distance.right_pointing_axis: [0.0, 0.0, 1.0]
+    tasks.Facing_max_distance.min_distance: 0.02
+    tasks.Facing_max_distance.mode: set_based
+    tasks.Facing_max_distance.measure: euclidean
+    tasks.Facing_max_distance.gain: [0.5]
+    tasks.Facing_max_distance.activate_at: 0.45
+    tasks.Facing_max_distance.hold_at: 0.43
+    tasks.Facing_max_distance.limit: 0.50
+    tasks.Facing_max_distance.max_repulsive_velocity: 0.05
+
     tasks.left_pose.plugin: task_priority_kinematic_control/EndEffectorPoseTask
     tasks.left_pose.enabled: true
-    tasks.left_pose.priority: 2.0
+    tasks.left_pose.priority: 3.0
     tasks.left_pose.group: left
     tasks.left_pose.frame_id: left_hand_palm_link
     tasks.left_pose.gain: [1.0, 1.0, 1.0, 0.7, 0.7, 0.7]
 
     tasks.right_pose.plugin: task_priority_kinematic_control/EndEffectorPoseTask
     tasks.right_pose.enabled: true
-    tasks.right_pose.priority: 3.0
+    tasks.right_pose.priority: 4.0
     tasks.right_pose.group: right
     tasks.right_pose.frame_id: right_hand_palm_link
     tasks.right_pose.gain: [1.0, 1.0, 1.0, 0.7, 0.7, 0.7]
 
+    # Align the slot and tip axes with the line between their controlled points.
+    tasks.Facing_pointing.plugin: task_priority_kinematic_control/FacingPointingTask
+    tasks.Facing_pointing.enabled: false
+    tasks.Facing_pointing.priority: 5.0
+    tasks.Facing_pointing.group: bimanual
+    tasks.Facing_pointing.left_frame: left_hand_palm_link
+    tasks.Facing_pointing.right_frame: right_hand_palm_link
+    tasks.Facing_pointing.left_pointing_axis: [0.0, 0.0, -1.0]
+    tasks.Facing_pointing.right_pointing_axis: [0.0, 0.0, 1.0]
+    tasks.Facing_pointing.min_distance: 0.02
+    tasks.Facing_pointing.mode: equality
+    tasks.Facing_pointing.gain: [0.2, 0.2, 0.2, 0.2]
+
+    # Apply the roll bound once both pointing axes are aligned.
+    tasks.Facing_roll.plugin: task_priority_kinematic_control/FacingRollTask
+    tasks.Facing_roll.enabled: false
+    tasks.Facing_roll.priority: 6.0
+    tasks.Facing_roll.group: bimanual
+    tasks.Facing_roll.left_frame: left_hand_palm_link
+    tasks.Facing_roll.right_frame: right_hand_palm_link
+    tasks.Facing_roll.left_pointing_axis: [0.0, 0.0, -1.0]
+    tasks.Facing_roll.right_pointing_axis: [0.0, 0.0, 1.0]
+    tasks.Facing_roll.min_distance: 0.02
+    tasks.Facing_roll.mode: set_based
+    tasks.Facing_roll.gain: [0.2]
+    tasks.Facing_roll.align_activate: 0.349066
+    tasks.Facing_roll.align_release: 0.436332
+    tasks.Facing_roll.activate_at: 0.436332
+    tasks.Facing_roll.hold_at: 0.349066
+    tasks.Facing_roll.max_repulsive_velocity: 0.3
+
+    # Track Euclidean distance using the tip shifted by the offset relay.
+    tasks.Facing_distance.plugin: task_priority_kinematic_control/FacingDistanceTask
+    tasks.Facing_distance.enabled: false
+    tasks.Facing_distance.priority: 7.0
+    tasks.Facing_distance.group: bimanual
+    tasks.Facing_distance.left_frame: left_hand_palm_link
+    tasks.Facing_distance.right_frame: right_hand_palm_link
+    tasks.Facing_distance.left_pointing_axis: [0.0, 0.0, -1.0]
+    tasks.Facing_distance.right_pointing_axis: [0.0, 0.0, 1.0]
+    tasks.Facing_distance.min_distance: 0.02
+    tasks.Facing_distance.mode: equality
+    tasks.Facing_distance.measure: euclidean
+    tasks.Facing_distance.gain: [0.2]
+
     # Low-priority posture uses the locomotion policy’s nominal arm angles.
     tasks.left_nominal.plugin: task_priority_kinematic_control/JointNominalTask
     tasks.left_nominal.enabled: true
-    tasks.left_nominal.priority: 4.0
+    tasks.left_nominal.priority: 8.0
     tasks.left_nominal.group: left
     tasks.left_nominal.joint_names:
       - left_shoulder_pitch_joint
@@ -196,7 +260,7 @@ task_priority_controller:
     tasks.left_nominal.gain: [0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2]
     tasks.right_nominal.plugin: task_priority_kinematic_control/JointNominalTask
     tasks.right_nominal.enabled: true
-    tasks.right_nominal.priority: 5.0
+    tasks.right_nominal.priority: 9.0
     tasks.right_nominal.group: right
     tasks.right_nominal.joint_names:
       - right_shoulder_pitch_joint

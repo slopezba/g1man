@@ -17,7 +17,15 @@ from launch_ros.parameter_descriptions import ParameterValue
 from launch_ros.substitutions import FindPackageShare
 
 
+FACING_TASKS = ('Facing_max_distance', 'Facing_pointing', 'Facing_roll', 'Facing_distance')
+TASK_TOPIC_PREFIX = '/task_priority/tasks'
+
+
 def launch_setup(context):
+    facing = IfCondition(LaunchConfiguration('facing')).evaluate(context)
+    if facing and LaunchConfiguration('scene').perform(context) != 'zip_tie':
+        raise RuntimeError('facing:=true requires scene:=zip_tie')
+
     bringup = Path(FindPackageShare('g1_bringup').perform(context))
     xacro = bringup / 'urdf' / 'g1_ros2_control.urdf.xacro'
     controllers = bringup / 'config' / 'g1_controllers_humble.yaml'
@@ -30,7 +38,34 @@ def launch_setup(context):
 
     # TPIK needs a local copy before configure runs inside the controller manager executor.
     parameters = yaml.safe_load(controllers.read_text(encoding='utf-8'))
-    parameters['task_priority_controller']['ros__parameters']['robot_description'] = description
+    tpik_parameters = parameters['task_priority_controller']['ros__parameters']
+    tpik_parameters['robot_description'] = description
+    facing_nodes = []
+    if facing:
+        for task in FACING_TASKS:
+            tpik_parameters[f'tasks.{task}.enabled'] = True
+        for task in ('left_pose', 'right_pose'):
+            tpik_parameters[f'tasks.{task}.enabled'] = False
+        facing_nodes.extend([
+            Node(
+                package='sura_manipulation_actions', executable='facing_offset_relay.py',
+                name='zip_tie_facing_offsets', output='screen',
+                parameters=[{
+                    'task_topic_prefix': TASK_TOPIC_PREFIX,
+                    'head_insertion_pose_topic': '/g1/brida/head_insertion_pose',
+                    'tip_pose_topic': '/g1/brida/tip_offset_pose',
+                }],
+            ),
+            Node(
+                package='sura_manipulation_actions', executable='enable_task_offsets.py',
+                output='screen',
+                parameters=[{
+                    'controller_node': '/task_priority_controller',
+                    'parameters': [f'tasks.{task}.use_{side}_offset'
+                                   for task in FACING_TASKS for side in ('left', 'right')],
+                }],
+            ),
+        ])
     with NamedTemporaryFile(
         mode='w', encoding='utf-8', prefix='g1_controllers_', suffix='.yaml', delete=False,
     ) as stream:
@@ -105,6 +140,7 @@ def launch_setup(context):
         spawner('imu_sensor_broadcaster'),
         RegisterEventHandler(OnProcessExit(target_action=tpik_loader, on_exit=configure_tpik)),
         tpik_loader,
+        *facing_nodes,
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(PathJoinSubstitution([
                 FindPackageShare('task_priority_kinematic_control'), 'launch',
@@ -113,7 +149,7 @@ def launch_setup(context):
             launch_arguments={
                 'config_file': str(bringup / 'config' / 'g1_target_markers.yaml'),
                 'world_frame': 'world',
-                'task_topic_prefix': '/task_priority/tasks',
+                'task_topic_prefix': TASK_TOPIC_PREFIX,
             }.items(),
             condition=IfCondition(LaunchConfiguration('markers')),
         ),
@@ -137,6 +173,8 @@ def generate_launch_description():
         DeclareLaunchArgument('grasp_assist', default_value='false',
                               description='Enable capture and release in the zip-tie scene.'),
         DeclareLaunchArgument('scene', default_value='dex3', choices=['dex3', 'zip_tie', 'legacy']),
+        DeclareLaunchArgument('facing', default_value='false',
+                              description='Enable the bimanual facing tasks in the zip-tie scene.'),
         DeclareLaunchArgument('no_hand_joint_states', default_value='false'),
         DeclareLaunchArgument('headless', default_value='false'),
         OpaqueFunction(function=launch_setup),

@@ -141,7 +141,7 @@ to disable either window. For headless use, also pass `rviz:=false`. An explicit
 
 Select `/controller_manager` in Controller Manager and activate
 `task_priority_controller` before using the task table. The table lists
-the six configured G1 tasks and supports enable, disable and reorder.
+the ten configured G1 tasks and supports enable, disable and reorder.
 The GCS launches the installed `task_priority_kinematic_control_rqt` plugin
 with its empty namespace and remaps its Alpha parameter, task and output
 endpoints to the G1 for this process. The table's services already use root
@@ -165,7 +165,8 @@ backs off the preload. Elliptic contact friction handles sliding and twisting
 as the strip flexes between the hands.
 
 The offline check uses the simulator's bridge step and 5 ms timestep with
-FastSAC and no pelvis support. It reports initial pad penetration, then
+FastSAC and no pelvis support. It checks the initial offset frames and
+insertion axes, reports slot-to-tip distance and initial pad penetration, then
 measures palm-relative drift, finger velocity RMS, minimum pelvis height and
 MuJoCo warnings during 20 seconds each of standing and repeated arm motion.
 The release trials open each hand while checking the opposite grasp, then
@@ -178,3 +179,40 @@ python3 mujoco/simulator/check_zip_tie.py
 python3 mujoco/simulator/check_zip_tie.py --grasp-assist
 python3 mujoco/simulator/check_zip_tie.py --trial standing --standing-seconds 20
 ```
+
+### Facing control
+
+```bash
+ros2 launch g1_bringup g1_tpik.launch.py scene:=zip_tie facing:=true
+```
+
+`facing` defaults to `false` and requires `scene:=zip_tie` when enabled.
+Bringup enables the four facing tasks, starts the offset relay and enables
+both offsets on each task. It starts with `left_pose` and `right_pose` disabled.
+Activate TPIK as above. The existing Cartesian markers command the pose
+tasks. Use the Task Priority Control facing controls or publish a
+`FacingTarget` on `/task_priority/tasks/<id>/facing_target` to command pointing,
+roll and distance. These tasks wait for their first target. For insertion,
+choose left pointing −Z and right pointing +Z.
+
+| Priority | Task | Mode |
+|---|---|---|
+| 0 | `joint_limits` | Joint limits |
+| 1 | `self_collision_avoidance` | Capsule clearance |
+| 2 | `Facing_max_distance` | Set-based, activates at 0.45 m, holds 0.43 m, limit 0.50 m |
+| 3 | `left_pose` | Cartesian pose |
+| 4 | `right_pose` | Cartesian pose |
+| 5 | `Facing_pointing` | Equality |
+| 6 | `Facing_roll` | Set-based, activates at 25°, holds 20° |
+| 7 | `Facing_distance` | Euclidean equality |
+| 8 | `left_nominal` | Joint nominal |
+| 9 | `right_nominal` | Joint nominal |
+
+The simulator publishes `/g1/brida/head_insertion_pose` in
+`left_hand_palm_link` and `/g1/brida/tip_offset_pose` in
+`right_hand_palm_link`. Both poses follow the simulated geometry, with +Z
+along insertion and X across the strip. The relay uses the material tip for
+`Facing_max_distance` and shifts the right controlled point back 11 cm
+along tip −Z for pointing, roll and distance.
+At the fitted standing grasp the material tip is 0.5115 m from the slot,
+above the maximum-distance task's 0.45 m activation threshold.

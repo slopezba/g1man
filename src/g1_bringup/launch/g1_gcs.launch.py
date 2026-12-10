@@ -38,6 +38,8 @@ def launch_rqt(context):
         endpoints.extend(f'/task_priority/tasks/{task}/{endpoint}'
                          for task in controller['task_ids']
                          for endpoint in ('state', 'target', 'joint_target'))
+        endpoints.extend(f'/task_priority/tasks/{task}/facing_target'
+                         for task in controller['task_ids'] if task.startswith('Facing_'))
         remaps = [arg for name in endpoints for arg in ('-r', f'/alpha/controller{name}:={name}')]
         actions.append(ExecuteProcess(
             cmd=[FindExecutable(name='rqt'), '--standalone',

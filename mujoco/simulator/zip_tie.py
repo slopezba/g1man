@@ -14,6 +14,7 @@ else:
     from standing_pose import GRASP_ANGLES, HAND_ANGLES, HAND_JOINT_NAMES, STANDING_ANGLES
 
 HEAD = 'brida_head'
+HEAD_INSERTION = 'brida_head_insertion'
 TIP = 'brida_tip'
 GRASP_FROM_TIP = 0.15  # m measured along the undeformed strip
 HANDS = ('left_hand_palm_link', 'right_hand_palm_link')
@@ -289,6 +290,11 @@ class ZipTie:
         head.add_freejoint(name='brida_free')
         head.add_site(name=HEAD, rgba=[0, 0, 0, 0])
         head.add_site(name=HEAD_GRIP, pos=self.head_grip_offset, rgba=[0, 0, 0, 0])
+        # Girona500's slot is 5.1 mm above the white buckle origin in asset Z.
+        # Its +90 deg about asset X puts insertion +Z along asset -Y.
+        half_sqrt = math.sqrt(0.5)
+        head.add_site(name=HEAD_INSERTION, pos=self.head_grip_offset + [0, 0, 0.0051],
+                      quat=[half_sqrt, half_sqrt, 0, 0], rgba=[0, 0, 0, 0])
         # Stonefish's rigid compound includes the red support and the portion
         # of the white tie above the first flexible joint.
         add_meshes(spec, head, directory, HEAD, asset['support'], head_origin, (1, 0, 0))

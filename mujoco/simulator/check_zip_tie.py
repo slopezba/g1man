@@ -79,6 +79,50 @@ def print_geometry(tie):
     print(f'Root-to-grip chord {chord * 1000:.2f} mm, straight free tail {tail * 1000:.2f} mm')
 
 
+def check_facing_offsets(tie):
+    from builtin_interfaces.msg import Time
+
+    from zip_tie_ros import facing_offset_poses
+
+    data = mj.MjData(tie.model)
+    tie.place_standing(data)
+    head_rotation = data.site(HEAD).xmat.reshape(3, 3)
+    buckle = data.site(GRASP_SITES[0][1])
+    tip = data.site(TIP)
+    last_joint = data.body(tie.segment_names[-1])
+    tip_segment = tip.xpos - last_joint.xpos
+    tip_direction = tip_segment / np.linalg.norm(tip_segment)
+    # Girona500 uses the buckle origin plus 5.1 mm along asset Z, with
+    # the slot pointing along asset -Y. The tip follows the final segment.
+    expected = ((buckle.xpos + 0.0051 * head_rotation[:, 2], -head_rotation[:, 1],
+                 head_rotation[:, 0]),
+                (tip.xpos, tip_direction, tip.xmat.reshape(3, 3)[:, 0]))
+
+    positions = []
+    for msg, frame, (position, direction, width_axis) in zip(
+        facing_offset_poses(data, Time()), HANDS, expected,
+    ):
+        assert msg.header.frame_id == frame
+        palm = data.body(frame)
+        palm_rotation = palm.xmat.reshape(3, 3)
+        p, q = msg.pose.position, msg.pose.orientation
+        quat = np.array([q.w, q.x, q.y, q.z])
+        np.testing.assert_allclose(np.linalg.norm(quat), 1., atol=1e-12, rtol=0.)
+        rotation = np.empty(9)
+        mj.mju_quat2Mat(rotation, quat)
+        axes = rotation.reshape(3, 3)
+        world_axes = palm_rotation @ axes
+        np.testing.assert_allclose(world_axes[:, 2], direction, atol=1e-10)
+        np.testing.assert_allclose(world_axes[:, 0], width_axis, atol=1e-10)
+        positions.append(palm.xpos + palm_rotation @ [p.x, p.y, p.z])
+        np.testing.assert_allclose(positions[-1], position, atol=1e-10)
+        print(f'{frame}: quaternion norm {np.linalg.norm(quat):.6f}, '
+              f'+Z in palm {axes[:, 2].round(4)}, insertion dot {world_axes[:, 2] @ direction:.6f}')
+    distance = np.linalg.norm(positions[1] - positions[0])
+    threshold = 'below' if distance < 0.45 else 'at or above'
+    print(f'Initial slot-to-tip distance {distance:.4f} m ({threshold} 0.45 m)')
+
+
 def send_hand_target(bridge, hand, closure, now):
     angles = slice(hand * 7, (hand + 1) * 7)
     motors = [MotorCmd_(mode=1, q=start + closure * (end - start), dq=0., tau=0.,
@@ -292,6 +336,7 @@ def main():
     print(f'Grasp assist {"on" if args.grasp_assist else "off"}')
     contact_ok = initial_pad_contacts(tie)
     print_geometry(tie)
+    check_facing_offsets(tie)
     if tie.assist is not None:
         check_capture(tie)
     trials = [args.trial] if args.trial else list(HOLD_TRIALS)

@@ -1,4 +1,4 @@
-"""Publish the zip tie geometry in the G1 pelvis frame."""
+"""Publish the zip tie geometry and palm-relative facing offsets."""
 
 import mujoco as mj
 import rclpy
@@ -10,7 +10,30 @@ from std_msgs.msg import String
 from tf2_ros import Buffer, TransformException, TransformListener
 from visualization_msgs.msg import Marker, MarkerArray
 
-from zip_tie import HEAD, TIP, quaternion
+from zip_tie import HANDS, HEAD, HEAD_INSERTION, TIP, quaternion
+
+
+def site_pose(data, site_name, frame, stamp, axis_signs=(1, 1, 1)):
+    body = data.body(frame)
+    site = data.site(site_name)
+    inverse = body.xmat.reshape(3, 3).T
+    result = PoseStamped()
+    result.header.frame_id = frame
+    result.header.stamp = stamp
+    x, y, z = (inverse @ (site.xpos - body.xpos)).tolist()
+    result.pose.position = Point(x=x, y=y, z=z)
+    orientation = quaternion(inverse @ (site.xmat.reshape(3, 3) * axis_signs)).tolist()
+    (result.pose.orientation.w, result.pose.orientation.x,
+     result.pose.orientation.y, result.pose.orientation.z) = orientation
+    return result
+
+
+def facing_offset_poses(data, stamp):
+    head = site_pose(data, HEAD_INSERTION, HANDS[0], stamp)
+    # As in Stonefish, rotate the material tip by 180 deg about local X.
+    # Insertion +Z then follows the strip from the last joint to the tip.
+    tip = site_pose(data, TIP, HANDS[1], stamp, axis_signs=(1, -1, -1))
+    return head, tip
 
 
 class ZipTiePublisher(Node):
@@ -27,6 +50,9 @@ class ZipTiePublisher(Node):
         self.markers = self.create_publisher(MarkerArray, '/g1/brida/markers', 10)
         self.head_pose = self.create_publisher(PoseStamped, '/g1/brida/head_pose', 10)
         self.tip_pose = self.create_publisher(PoseStamped, '/g1/brida/tip_pose', 10)
+        self.head_insertion_pose = self.create_publisher(
+            PoseStamped, '/g1/brida/head_insertion_pose', 1)
+        self.tip_offset_pose = self.create_publisher(PoseStamped, '/g1/brida/tip_offset_pose', 1)
         self.assist = self.create_publisher(
             String, '/g1/brida/assist',
             QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
@@ -40,9 +66,12 @@ class ZipTiePublisher(Node):
             left, right = ('true' if engaged else 'false' for engaged in assist_state)
             self.assist.publish(String(data=f'left={left} right={right}'))
             self.last_assist_state = assist_state
-        if self.tf_buffer is None:
-            stamp = self.get_clock().now().to_msg()
-        else:
+        mj.mj_kinematics(model, data)
+        stamp = self.get_clock().now().to_msg()
+        head_offset, tip_offset = facing_offset_poses(data, stamp)
+        self.head_insertion_pose.publish(head_offset)
+        self.tip_offset_pose.publish(tip_offset)
+        if self.tf_buffer is not None:
             # The live simulator and joint-state publisher run asynchronously.
             # Use an available TF sample instead of requesting a future one.
             try:
@@ -55,7 +84,6 @@ class ZipTiePublisher(Node):
                 if stamp == self.last_stamp:
                     return
                 self.last_stamp = stamp
-        mj.mj_kinematics(model, data)
         pelvis = data.body('pelvis')
         world_to_pelvis = pelvis.xmat.reshape(3, 3).T
 
@@ -63,18 +91,8 @@ class ZipTiePublisher(Node):
             x, y, z = (world_to_pelvis @ (position - pelvis.xpos)).tolist()
             return Point(x=x, y=y, z=z)
 
-        def pose(site_name):
-            site = data.site(site_name)
-            result = PoseStamped()
-            result.header.frame_id = 'pelvis'
-            result.header.stamp = stamp
-            result.pose.position = point(site.xpos)
-            orientation = quaternion(world_to_pelvis @ site.xmat.reshape(3, 3)).tolist()
-            (result.pose.orientation.w, result.pose.orientation.x,
-             result.pose.orientation.y, result.pose.orientation.z) = orientation
-            return result
-
-        head, tip = pose(HEAD), pose(TIP)
+        head = site_pose(data, HEAD, 'pelvis', stamp)
+        tip = site_pose(data, TIP, 'pelvis', stamp)
         self.head_pose.publish(head)
         self.tip_pose.publish(tip)
         box = Marker(header=head.header, ns='brida', id=0, type=Marker.CUBE, pose=head.pose,
