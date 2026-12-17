@@ -60,7 +60,8 @@ The collision meshes are the Stonefish convex hulls, with density 1140 kg/m³.
 The grip distance is measured along the undeformed strip. The grip falls
 22.999 mm into the 18th segment, leaving a 150 mm free tail at reset.
 `/g1/brida/tip_pose` follows the material tip (`brida_tip`), at the end of
-the 24th segment.
+the 24th segment, in `right_grasping_frame` (as the Stonefish `tip_pose`, in
+the right tool frame).
 
 ### Mapping the CIRTESUB pinch
 

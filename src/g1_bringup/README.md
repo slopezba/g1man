@@ -208,7 +208,7 @@ choose left pointing −Z and right pointing +Z.
 | 9 | `right_nominal` | Joint nominal |
 
 The simulator publishes `/g1/brida/head_insertion_pose` in
-`left_grasping_frame` and `/g1/brida/tip_offset_pose` in
+`left_grasping_frame` and `/g1/brida/tip_pose` in
 `right_grasping_frame`. Both poses follow the simulated geometry, with +Z
 along insertion and X across the strip. The relay uses the material tip for
 `Facing_max_distance` and shifts the right controlled point back 11 cm

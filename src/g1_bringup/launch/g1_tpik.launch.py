@@ -53,8 +53,9 @@ def launch_setup(context):
                 parameters=[{
                     'task_topic_prefix': TASK_TOPIC_PREFIX,
                     'head_insertion_pose_topic': '/g1/brida/head_insertion_pose',
-                    'tip_pose_topic': '/g1/brida/tip_offset_pose',
-                    # Both topics already use the controlled grasping frames.
+                    'tip_pose_topic': '/g1/brida/tip_pose',
+                    # As in the submarines, both poses are in the controlled hand frame
+                    # (here the grasping frames).
                     'insertion_shift': 0.11,
                 }],
             ),

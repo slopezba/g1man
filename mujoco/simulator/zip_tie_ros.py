@@ -53,11 +53,11 @@ class ZipTiePublisher(Node):
             self.tf_buffer = Buffer()
             self.tf_listener = TransformListener(self.tf_buffer, self)
         self.markers = self.create_publisher(MarkerArray, '/g1/brida/markers', 10)
-        self.head_pose = self.create_publisher(PoseStamped, '/g1/brida/head_pose', 10)
-        self.tip_pose = self.create_publisher(PoseStamped, '/g1/brida/tip_pose', 10)
         self.head_insertion_pose = self.create_publisher(
             PoseStamped, '/g1/brida/head_insertion_pose', 1)
-        self.tip_offset_pose = self.create_publisher(PoseStamped, '/g1/brida/tip_offset_pose', 1)
+        # Same names and convention as the CIRTESUB/Girona500 Stonefish zip tie:
+        # poses of the features in the frame of the hand that holds them.
+        self.tip_pose = self.create_publisher(PoseStamped, '/g1/brida/tip_pose', 1)
         self.assist = self.create_publisher(
             String, '/g1/brida/assist',
             QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL))
@@ -73,9 +73,9 @@ class ZipTiePublisher(Node):
             self.last_assist_state = assist_state
         mj.mj_kinematics(model, data)
         stamp = self.get_clock().now().to_msg()
-        head_offset, tip_offset = facing_offset_poses(data, stamp)
-        self.head_insertion_pose.publish(head_offset)
-        self.tip_offset_pose.publish(tip_offset)
+        head_insertion, tip_in_grasp = facing_offset_poses(data, stamp)
+        self.head_insertion_pose.publish(head_insertion)
+        self.tip_pose.publish(tip_in_grasp)
         if self.tf_buffer is not None:
             # The live simulator and joint-state publisher run asynchronously.
             # Use an available TF sample instead of requesting a future one.
@@ -98,8 +98,6 @@ class ZipTiePublisher(Node):
 
         head = site_pose(data, HEAD, 'pelvis', stamp)
         tip = site_pose(data, TIP, 'pelvis', stamp)
-        self.head_pose.publish(head)
-        self.tip_pose.publish(tip)
         box = Marker(header=head.header, ns='brida', id=0, type=Marker.CUBE, pose=head.pose,
                      frame_locked=True)
         box.scale.x, box.scale.y, box.scale.z = 0.025, 0.035, 0.025
