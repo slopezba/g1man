@@ -5,7 +5,7 @@ from tempfile import NamedTemporaryFile
 import yaml
 from launch import LaunchDescription
 from launch.actions import (
-    DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction, RegisterEventHandler,
+    DeclareLaunchArgument, GroupAction, IncludeLaunchDescription, OpaqueFunction, RegisterEventHandler,
 )
 from launch.conditions import IfCondition
 from launch.event_handlers import OnProcessExit, OnShutdown
@@ -95,6 +95,28 @@ def launch_setup(context):
             return []
         return [Node(package='g1_bringup', executable='configure_tpik.py', output='screen')]
 
+    planners = []
+    if IfCondition(LaunchConfiguration('planning')).evaluate(context):
+        for mode, backend in [('single_arm', 'pose')] + ([('bimanual', 'facing')] if facing else []):
+            planners.append(GroupAction(actions=[
+                IncludeLaunchDescription(
+                    PythonLaunchDescriptionSource(PathJoinSubstitution([
+                        FindPackageShare('sura_manipulation_actions'), 'launch',
+                        'manipulation_cartesian_actions.launch.py',
+                    ])),
+                    launch_arguments={
+                        'description_profile': 'g1',
+                        'robot_namespace': '',
+                        'xacro_arguments': f'use_mock:={use_mock}',
+                        'planner_mode': mode,
+                        'execution_backend': backend,
+                        'autostart': 'true',
+                        'launch_marker_visualization': 'false',
+                        'launch_planning_markers': 'false',
+                    }.items(),
+                ),
+            ]))
+
     return [
         RegisterEventHandler(OnShutdown(on_shutdown=[OpaqueFunction(function=cleanup_parameters)])),
         IncludeLaunchDescription(
@@ -141,6 +163,7 @@ def launch_setup(context):
         RegisterEventHandler(OnProcessExit(target_action=tpik_loader, on_exit=configure_tpik)),
         tpik_loader,
         *facing_nodes,
+        *planners,
         IncludeLaunchDescription(
             PythonLaunchDescriptionSource(PathJoinSubstitution([
                 FindPackageShare('task_priority_kinematic_control'), 'launch',
@@ -175,6 +198,8 @@ def generate_launch_description():
         DeclareLaunchArgument('scene', default_value='dex3', choices=['dex3', 'zip_tie', 'legacy']),
         DeclareLaunchArgument('facing', default_value='false',
                               description='Enable the bimanual facing tasks in the zip-tie scene.'),
+        DeclareLaunchArgument('planning', default_value='false',
+                              description='Start and activate the Cartesian planning action servers.'),
         DeclareLaunchArgument('no_hand_joint_states', default_value='false'),
         DeclareLaunchArgument('headless', default_value='false'),
         OpaqueFunction(function=launch_setup),

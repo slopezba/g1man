@@ -146,7 +146,7 @@ The GCS launches the installed `task_priority_kinematic_control_rqt` plugin
 with its empty namespace and remaps its Alpha parameter, task and output
 endpoints to the G1 for this process. The table's services already use root
 names such as `/list_tasks`. The Cartesian planning tabs retain the Alpha
-frame defaults and have no G1 planning server.
+frame defaults. Use the action goals below for G1 planning.
 
 MuJoCo loads the meshes from the installed `cirtesub_stonefish` share. If the
 share lacks the assets, set `G1_ZIP_TIE_ASSET_DIR` to the source
@@ -216,3 +216,40 @@ along insertion and X across the strip. The relay uses the material tip for
 along tip −Z for pointing, roll and distance.
 At the fitted standing grasp the material tip is 0.5115 m from the slot,
 above the maximum-distance task's 0.45 m activation threshold.
+
+## Cartesian planning
+
+Start the pose planner alongside TPIK with the installed Dex3 MoveIt
+description. Activate TPIK as above before sending an execution goal.
+
+```bash
+ros2 launch g1_bringup g1_tpik.launch.py planning:=true
+ros2 control switch_controllers --activate task_priority_controller
+```
+
+The planner lifecycle server configures and activates automatically.
+Use `left_arm` or `right_arm` and a reachable palm pose in `world`.
+For example, adjust the position and orientation below to the measured
+starting pose from `ros2 run tf2_ros tf2_echo world left_hand_palm_link`.
+
+```bash
+ros2 action send_goal /manipulation/plan_cartesian_trajectory \
+  sura_manipulation_actions/action/PlanCartesianTrajectory \
+  "{arm: left_arm, target_pose: {header: {frame_id: world}, pose: {position: {x: 0.25, y: 0.20, z: 0.0}, orientation: {w: 1.0}}}, execution_backend: pose, use_stpik: true, execute: true}"
+```
+
+For the zip-tie facing tasks, start both planners and activate TPIK.
+
+```bash
+ros2 launch g1_bringup g1_tpik.launch.py scene:=zip_tie facing:=true planning:=true
+ros2 control switch_controllers --activate task_priority_controller
+ros2 action send_goal /manipulation/plan_bimanual_cartesian_trajectory \
+  sura_manipulation_actions/action/PlanBimanualCartesianTrajectory \
+  "{left_pointing_axis: {z: -1.0}, right_pointing_axis: {z: 1.0}, roll_angle: 0.0, distance: 0.20, pointing_tolerance: 0.10, roll_tolerance: 0.15, distance_tolerance: 0.02, execution_backend: facing, use_stpik: true, execute: true}"
+```
+
+The facing planner uses the relayed offsets on all four facing tasks.
+The pose tasks are disabled in facing mode. For either action,
+`execute: false` requests a plan before execution.
+The controller caps arm velocity at 0.6 rad/s and the planners use
+conservative velocity and acceleration scaling.

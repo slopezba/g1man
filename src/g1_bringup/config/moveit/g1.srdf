@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<robot name="g1_29dof_ros2_control">
+  <virtual_joint name="world_joint" type="floating" parent_frame="world" child_link="pelvis" />
+  <group name="left_arm">
+    <chain base_link="torso_link" tip_link="left_hand_palm_link" />
+  </group>
+  <group name="right_arm">
+    <chain base_link="torso_link" tip_link="right_hand_palm_link" />
+  </group>
+  <group name="both_arms">
+    <group name="left_arm" />
+    <group name="right_arm" />
+  </group>
+  <passive_joint name="left_hand_thumb_0_joint" />
+  <passive_joint name="left_hand_thumb_1_joint" />
+  <passive_joint name="left_hand_thumb_2_joint" />
+  <passive_joint name="left_hand_middle_0_joint" />
+  <passive_joint name="left_hand_middle_1_joint" />
+  <passive_joint name="left_hand_index_0_joint" />
+  <passive_joint name="left_hand_index_1_joint" />
+  <passive_joint name="right_hand_thumb_0_joint" />
+  <passive_joint name="right_hand_thumb_1_joint" />
+  <passive_joint name="right_hand_thumb_2_joint" />
+  <passive_joint name="right_hand_middle_0_joint" />
+  <passive_joint name="right_hand_middle_1_joint" />
+  <passive_joint name="right_hand_index_0_joint" />
+  <passive_joint name="right_hand_index_1_joint" />
+</robot>

@@ -1,0 +1,120 @@
+# Arm bounds and velocity caps from g1_controllers.yaml.
+# Acceleration caps are conservative planning defaults in rad/s^2.
+/**:
+  ros__parameters:
+    robot_description_planning:
+      default_velocity_scaling_factor: 0.2
+      default_acceleration_scaling_factor: 0.2
+      joint_limits:
+        left_shoulder_pitch_joint:
+          has_velocity_limits: true
+          max_velocity: 0.6
+          has_acceleration_limits: true
+          max_acceleration: 0.6
+          has_position_limits: true
+          min_position: -3.0892
+          max_position: 2.6704
+        left_shoulder_roll_joint:
+          has_velocity_limits: true
+          max_velocity: 0.6
+          has_acceleration_limits: true
+          max_acceleration: 0.6
+          has_position_limits: true
+          min_position: -1.5882
+          max_position: 2.2515
+        left_shoulder_yaw_joint:
+          has_velocity_limits: true
+          max_velocity: 0.6
+          has_acceleration_limits: true
+          max_acceleration: 0.6
+          has_position_limits: true
+          min_position: -2.618
+          max_position: 2.618
+        left_elbow_joint:
+          has_velocity_limits: true
+          max_velocity: 0.6
+          has_acceleration_limits: true
+          max_acceleration: 0.6
+          has_position_limits: true
+          min_position: -1.0472
+          max_position: 2.0944
+        left_wrist_roll_joint:
+          has_velocity_limits: true
+          max_velocity: 0.6
+          has_acceleration_limits: true
+          max_acceleration: 0.6
+          has_position_limits: true
+          min_position: -1.97222
+          max_position: 1.97222
+        left_wrist_pitch_joint:
+          has_velocity_limits: true
+          max_velocity: 0.6
+          has_acceleration_limits: true
+          max_acceleration: 0.6
+          has_position_limits: true
+          min_position: -1.614429558
+          max_position: 1.614429558
+        left_wrist_yaw_joint:
+          has_velocity_limits: true
+          max_velocity: 0.6
+          has_acceleration_limits: true
+          max_acceleration: 0.6
+          has_position_limits: true
+          min_position: -1.614429558
+          max_position: 1.614429558
+        right_shoulder_pitch_joint:
+          has_velocity_limits: true
+          max_velocity: 0.6
+          has_acceleration_limits: true
+          max_acceleration: 0.6
+          has_position_limits: true
+          min_position: -3.0892
+          max_position: 2.6704
+        right_shoulder_roll_joint:
+          has_velocity_limits: true
+          max_velocity: 0.6
+          has_acceleration_limits: true
+          max_acceleration: 0.6
+          has_position_limits: true
+          min_position: -2.2515
+          max_position: 1.5882
+        right_shoulder_yaw_joint:
+          has_velocity_limits: true
+          max_velocity: 0.6
+          has_acceleration_limits: true
+          max_acceleration: 0.6
+          has_position_limits: true
+          min_position: -2.618
+          max_position: 2.618
+        right_elbow_joint:
+          has_velocity_limits: true
+          max_velocity: 0.6
+          has_acceleration_limits: true
+          max_acceleration: 0.6
+          has_position_limits: true
+          min_position: -1.0472
+          max_position: 2.0944
+        right_wrist_roll_joint:
+          has_velocity_limits: true
+          max_velocity: 0.6
+          has_acceleration_limits: true
+          max_acceleration: 0.6
+          has_position_limits: true
+          min_position: -1.97222
+          max_position: 1.97222
+        right_wrist_pitch_joint:
+          has_velocity_limits: true
+          max_velocity: 0.6
+          has_acceleration_limits: true
+          max_acceleration: 0.6
+          has_position_limits: true
+          min_position: -1.614429558
+          max_position: 1.614429558
+        right_wrist_yaw_joint:
+          has_velocity_limits: true
+          max_velocity: 0.6
+          has_acceleration_limits: true
+          max_acceleration: 0.6
+          has_position_limits: true
+          min_position: -1.614429558
+          max_position: 1.614429558
