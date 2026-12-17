@@ -253,3 +253,8 @@ The pose tasks are disabled in facing mode. For either action,
 `execute: false` requests a plan before execution.
 The controller caps arm velocity at 0.6 rad/s and the planners use
 conservative velocity and acceleration scaling.
+
+Planning target markers and path visualization start by default with
+`planning:=true` in TPIK bringup. Set `planning_markers:=false` to disable
+them. Launch `ros2 launch g1_bringup g1_gcs.launch.py` to
+view the Cartesian and bimanual planning targets and paths in RViz.

@@ -111,8 +111,10 @@ def launch_setup(context):
                         'planner_mode': mode,
                         'execution_backend': backend,
                         'autostart': 'true',
-                        'launch_marker_visualization': 'false',
-                        'launch_planning_markers': 'false',
+                        'launch_marker_visualization': LaunchConfiguration('planning_markers'),
+                        'launch_planning_markers': LaunchConfiguration('planning_markers'),
+                        # Both modes share one marker server and visualization relay.
+                        'launch_shared_marker_nodes': 'false' if facing and mode == 'single_arm' else 'true',
                     }.items(),
                 ),
             ]))
@@ -200,6 +202,8 @@ def generate_launch_description():
                               description='Enable the bimanual facing tasks in the zip-tie scene.'),
         DeclareLaunchArgument('planning', default_value='false',
                               description='Start and activate the Cartesian planning action servers.'),
+        DeclareLaunchArgument('planning_markers', default_value='true',
+                              description='Start planning markers when planning is enabled.'),
         DeclareLaunchArgument('no_hand_joint_states', default_value='false'),
         DeclareLaunchArgument('headless', default_value='false'),
         OpaqueFunction(function=launch_setup),

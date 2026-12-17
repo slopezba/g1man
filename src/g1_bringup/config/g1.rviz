@@ -5,7 +5,7 @@ Panels:
     Property Tree Widget:
       Expanded:
         - /TF1/Frames1
-      Splitter Ratio: 0.5382353067398071
+      Splitter Ratio: 0.29411765933036804
     Tree Height: 667
 Visualization Manager:
   Class: ""
@@ -32,6 +32,14 @@ Visualization Manager:
           Alpha: 1
           Show Axes: false
           Show Trail: false
+        head_capsule_lower:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        head_capsule_upper:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
         head_link:
           Alpha: 1
           Show Axes: false
@@ -60,6 +68,14 @@ Visualization Manager:
           Show Axes: false
           Show Trail: false
           Value: true
+        left_hand_capsule_end:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        left_hand_capsule_start:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
         left_hand_index_0_link:
           Alpha: 1
           Show Axes: false
@@ -135,6 +151,10 @@ Visualization Manager:
           Show Axes: false
           Show Trail: false
           Value: true
+        left_upper_arm_capsule_start:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
         left_wrist_pitch_link:
           Alpha: 1
           Show Axes: false
@@ -164,6 +184,14 @@ Visualization Manager:
           Show Axes: false
           Show Trail: false
           Value: true
+        pelvis_capsule_lower:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        pelvis_capsule_upper:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
         pelvis_contour_link:
           Alpha: 1
           Show Axes: false
@@ -184,6 +212,14 @@ Visualization Manager:
           Show Axes: false
           Show Trail: false
           Value: true
+        right_hand_capsule_end:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        right_hand_capsule_start:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
         right_hand_index_0_link:
           Alpha: 1
           Show Axes: false
@@ -259,6 +295,10 @@ Visualization Manager:
           Show Axes: false
           Show Trail: false
           Value: true
+        right_upper_arm_capsule_start:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
         right_wrist_pitch_link:
           Alpha: 1
           Show Axes: false
@@ -274,6 +314,14 @@ Visualization Manager:
           Show Axes: false
           Show Trail: false
           Value: true
+        torso_capsule_lower:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        torso_capsule_upper:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
         torso_link:
           Alpha: 1
           Show Axes: false
@@ -298,208 +346,32 @@ Visualization Manager:
       Value: true
       Visual Enabled: true
     - Class: rviz_default_plugins/TF
-      Enabled: true
+      Enabled: false
       Frame Timeout: 15
       Frames:
         All Enabled: true
-        d435_link:
-          Value: true
-        head_link:
-          Value: true
-        imu_in_pelvis:
-          Value: true
-        imu_in_torso:
-          Value: true
-        left_ankle_pitch_link:
-          Value: true
-        left_ankle_roll_link:
-          Value: true
-        left_elbow_link:
-          Value: true
-        left_hand_index_0_link:
-          Value: true
-        left_hand_index_1_link:
-          Value: true
-        left_hand_middle_0_link:
-          Value: true
-        left_hand_middle_1_link:
-          Value: true
-        left_hand_palm_link:
-          Value: true
-        left_hand_thumb_0_link:
-          Value: true
-        left_hand_thumb_1_link:
-          Value: true
-        left_hand_thumb_2_link:
-          Value: true
-        left_hip_pitch_link:
-          Value: true
-        left_hip_roll_link:
-          Value: true
-        left_hip_yaw_link:
-          Value: true
-        left_knee_link:
-          Value: true
-        left_shoulder_pitch_link:
-          Value: true
-        left_shoulder_roll_link:
-          Value: true
-        left_shoulder_yaw_link:
-          Value: true
-        left_wrist_pitch_link:
-          Value: true
-        left_wrist_roll_link:
-          Value: true
-        left_wrist_yaw_link:
-          Value: true
-        logo_link:
-          Value: true
-        mid360_link:
-          Value: true
-        pelvis:
-          Value: true
-        pelvis_contour_link:
-          Value: true
-        right_ankle_pitch_link:
-          Value: true
-        right_ankle_roll_link:
-          Value: true
-        right_elbow_link:
-          Value: true
-        right_hand_index_0_link:
-          Value: true
-        right_hand_index_1_link:
-          Value: true
-        right_hand_middle_0_link:
-          Value: true
-        right_hand_middle_1_link:
-          Value: true
-        right_hand_palm_link:
-          Value: true
-        right_hand_thumb_0_link:
-          Value: true
-        right_hand_thumb_1_link:
-          Value: true
-        right_hand_thumb_2_link:
-          Value: true
-        right_hip_pitch_link:
-          Value: true
-        right_hip_roll_link:
-          Value: true
-        right_hip_yaw_link:
-          Value: true
-        right_knee_link:
-          Value: true
-        right_shoulder_pitch_link:
-          Value: true
-        right_shoulder_roll_link:
-          Value: true
-        right_shoulder_yaw_link:
-          Value: true
-        right_wrist_pitch_link:
-          Value: true
-        right_wrist_roll_link:
-          Value: true
-        right_wrist_yaw_link:
-          Value: true
-        torso_link:
-          Value: true
-        waist_roll_link:
-          Value: true
-        waist_yaw_link:
-          Value: true
-        world:
-          Value: true
       Marker Scale: 0.15000000596046448
       Name: TF
       Show Arrows: true
       Show Axes: true
       Show Names: true
       Tree:
-        world:
-          pelvis:
-            imu_in_pelvis:
-              {}
-            left_hip_pitch_link:
-              left_hip_roll_link:
-                left_hip_yaw_link:
-                  left_knee_link:
-                    left_ankle_pitch_link:
-                      left_ankle_roll_link:
-                        {}
-            pelvis_contour_link:
-              {}
-            right_hip_pitch_link:
-              right_hip_roll_link:
-                right_hip_yaw_link:
-                  right_knee_link:
-                    right_ankle_pitch_link:
-                      right_ankle_roll_link:
-                        {}
-            waist_yaw_link:
-              waist_roll_link:
-                torso_link:
-                  d435_link:
-                    {}
-                  head_link:
-                    {}
-                  imu_in_torso:
-                    {}
-                  left_shoulder_pitch_link:
-                    left_shoulder_roll_link:
-                      left_shoulder_yaw_link:
-                        left_elbow_link:
-                          left_wrist_roll_link:
-                            left_wrist_pitch_link:
-                              left_wrist_yaw_link:
-                                left_hand_palm_link:
-                                  left_hand_index_0_link:
-                                    left_hand_index_1_link:
-                                      {}
-                                  left_hand_middle_0_link:
-                                    left_hand_middle_1_link:
-                                      {}
-                                  left_hand_thumb_0_link:
-                                    left_hand_thumb_1_link:
-                                      left_hand_thumb_2_link:
-                                        {}
-                  logo_link:
-                    {}
-                  mid360_link:
-                    {}
-                  right_shoulder_pitch_link:
-                    right_shoulder_roll_link:
-                      right_shoulder_yaw_link:
-                        right_elbow_link:
-                          right_wrist_roll_link:
-                            right_wrist_pitch_link:
-                              right_wrist_yaw_link:
-                                right_hand_palm_link:
-                                  right_hand_index_0_link:
-                                    right_hand_index_1_link:
-                                      {}
-                                  right_hand_middle_0_link:
-                                    right_hand_middle_1_link:
-                                      {}
-                                  right_hand_thumb_0_link:
-                                    right_hand_thumb_1_link:
-                                      right_hand_thumb_2_link:
-                                        {}
+        {}
       Update Interval: 0
-      Value: true
+      Value: false
     - Class: rviz_default_plugins/InteractiveMarkers
       Enable Transparency: true
-      Enabled: true
-      Interactive Markers Namespace: /task_priority/tasks/right_pose/interactive_marker
+      Enabled: false
+      Interactive Markers Namespace: /task_priority/tasks/left_pose/interactive_marker
       Name: Left Hand Target
       Show Axes: false
       Show Descriptions: true
       Show Visual Aids: false
-      Value: true
+      Value: false
     - Class: rviz_default_plugins/InteractiveMarkers
       Enable Transparency: true
       Enabled: true
-      Interactive Markers Namespace: /task_priority/tasks/left_pose/interactive_marker
+      Interactive Markers Namespace: /task_priority/tasks/right_pose/interactive_marker
       Name: Right Hand Target
       Show Axes: false
       Show Descriptions: true
@@ -520,7 +392,8 @@ Visualization Manager:
     - Class: rviz_default_plugins/MarkerArray
       Enabled: false
       Name: G1 Self-Collision Capsules
-      Namespaces: {}
+      Namespaces:
+        {}
       Topic:
         Depth: 1
         Durability Policy: Volatile
@@ -528,6 +401,139 @@ Visualization Manager:
         Reliability Policy: Reliable
         Value: /task_priority_controller/self_collision_avoidance/capsules
       Value: false
+    - Alpha: 1
+      Axes Length: 0.05999999865889549
+      Axes Radius: 0.014999999664723873
+      Class: rviz_default_plugins/Pose
+      Color: 255; 25; 0
+      Enabled: true
+      Head Length: 0.30000001192092896
+      Head Radius: 0.10000000149011612
+      Name: Pose
+      Shaft Length: 1
+      Shaft Radius: 0.05000000074505806
+      Shape: Axes
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        Filter size: 10
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /g1/brida/head_insertion_pose
+      Value: true
+    - Alpha: 1
+      Axes Length: 0.05999999865889549
+      Axes Radius: 0.014999999664723873
+      Class: rviz_default_plugins/Pose
+      Color: 255; 25; 0
+      Enabled: false
+      Head Length: 0.30000001192092896
+      Head Radius: 0.10000000149011612
+      Name: Pose
+      Shaft Length: 1
+      Shaft Radius: 0.05000000074505806
+      Shape: Axes
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        Filter size: 10
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /g1/brida/tip_pose
+      Value: false
+    - Alpha: 1
+      Axes Length: 0.05999999865889549
+      Axes Radius: 0.014999999664723873
+      Class: rviz_default_plugins/Pose
+      Color: 255; 25; 0
+      Enabled: true
+      Head Length: 0.30000001192092896
+      Head Radius: 0.10000000149011612
+      Name: Pose
+      Shaft Length: 1
+      Shaft Radius: 0.05000000074505806
+      Shape: Axes
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        Filter size: 10
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /g1/brida/tip_offset_pose
+      Value: true
+    - Class: rviz_default_plugins/InteractiveMarkers
+      Enable Transparency: true
+      Enabled: true
+      Interactive Markers Namespace: /task_priority/tasks/left_pose/interactive_marker
+      Name: InteractiveMarkers
+      Show Axes: false
+      Show Descriptions: true
+      Show Visual Aids: false
+      Value: true
+    - Class: rviz_default_plugins/MarkerArray
+      Enabled: false
+      Name: MarkerArray
+      Namespaces:
+        {}
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /task_priority_controller/self_collision_avoidance/capsules
+      Value: false
+    - Class: rviz_default_plugins/MarkerArray
+      Enabled: true
+      Name: Action paths, poses and constraints
+      Namespaces:
+        {}
+      Topic:
+        Depth: 1
+        Durability Policy: Transient Local
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /manipulation/markers
+      Value: true
+    - Class: rviz_default_plugins/InteractiveMarkers
+      Enabled: true
+      Interactive Markers Namespace: /manipulation/cartesian_goal_markers
+      Name: Cartesian planning target
+      Show Axes: false
+      Show Descriptions: true
+      Value: true
+    - Class: rviz_default_plugins/InteractiveMarkers
+      Enabled: true
+      Interactive Markers Namespace: /manipulation/bimanual_cartesian_goal_markers
+      Name: Bimanual facing planning targets
+      Show Axes: false
+      Show Descriptions: true
+      Value: true
+    - Class: rviz_default_plugins/MarkerArray
+      Enabled: true
+      Name: Explored local paths
+      Topic:
+        Value: /manipulation/local_path
+        Durability Policy: Transient Local
+        Reliability Policy: Reliable
+      Value: true
+    - Class: rviz_default_plugins/Path
+      Color: 194; 105; 237
+      Enabled: true
+      Name: Accepted local segment
+      Topic:
+        Value: /manipulation/local_predicted_path
+        Durability Policy: Transient Local
+        Reliability Policy: Reliable
+      Value: true
+    - Class: rviz_default_plugins/Path
+      Color: 105; 218; 237
+      Enabled: true
+      Name: Accepted right tool path
+      Topic:
+        Value: /manipulation/local_predicted_right_path
+        Durability Policy: Transient Local
+        Reliability Policy: Reliable
+      Value: true
   Enabled: true
   Global Options:
     Background Color: 48; 48; 48
@@ -544,25 +550,25 @@ Visualization Manager:
   Views:
     Current:
       Class: rviz_default_plugins/Orbit
-      Distance: 1.366377353668213
+      Distance: 1.465545892715454
       Enable Stereo Rendering:
         Stereo Eye Separation: 0.05999999865889549
         Stereo Focal Distance: 1
         Swap Stereo Eyes: false
         Value: false
       Focal Point:
-        X: 0.27425578236579895
-        Y: 0.017750905826687813
-        Z: -0.007442002184689045
+        X: 0.25496530532836914
+        Y: 0.019589988514780998
+        Z: 0.0609176829457283
       Focal Shape Fixed Size: true
       Focal Shape Size: 0.05000000074505806
       Invert Z Axis: false
       Name: Current View
       Near Clip Distance: 0.009999999776482582
-      Pitch: 0.339999794960022
+      Pitch: 0.26999977231025696
       Target Frame: <Fixed Frame>
       Value: Orbit (rviz_default_plugins)
-      Yaw: 0.4150054156780243
+      Yaw: 0.1850055754184723
     Saved: ~
 Window Geometry:
   Displays:
@@ -570,7 +576,7 @@ Window Geometry:
   Height: 888
   Hide Left Dock: false
   Hide Right Dock: false
-  QMainWindow State: 000000ff00000000fd0000000100000000000001560000031efc0200000001fb000000100044006900730070006c006100790073010000003d0000031e000000c900ffffff000002b00000031e00000004000000040000000800000008fc0000000100000002000000010000000a0054006f006f006c00730100000000ffffffff0000000000000000
+  QMainWindow State: 000000ff00000000fd0000000100000000000002220000031efc0200000001fb000000100044006900730070006c006100790073010000003d0000031e000000c900ffffff000001e40000031e00000004000000040000000800000008fc0000000100000002000000010000000a0054006f006f006c00730100000000ffffffff0000000000000000
   Width: 1036
-  X: 452
-  Y: 106
+  X: 718
+  Y: 70
