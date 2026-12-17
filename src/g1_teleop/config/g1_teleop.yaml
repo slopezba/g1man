@@ -6,6 +6,7 @@ g1_teleop:
     feedforward_angular_gain: 0.2
     joy_topic: /joy
     command_frame: torso_link
+    # The pose tasks apply these commands at the configured grasping frames.
     task_ids: [left_pose, right_pose]
     task_topic_prefix: /task_priority/tasks
     controller: task_priority_controller

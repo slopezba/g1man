@@ -18,8 +18,8 @@ task_priority_controller:
     backend_plugin: task_priority_kinematic_control/KDLKinematicsBackend
     base_frame: torso_link
     world_frame: world
-    left_tip_frame: left_hand_palm_link
-    right_tip_frame: right_hand_palm_link
+    left_tip_frame: left_grasping_frame
+    right_tip_frame: right_grasping_frame
     left_arm_joints:
       - left_shoulder_pitch_joint
       - left_shoulder_roll_joint
@@ -176,8 +176,8 @@ task_priority_controller:
     tasks.Facing_max_distance.enabled: false
     tasks.Facing_max_distance.priority: 2.0
     tasks.Facing_max_distance.group: bimanual
-    tasks.Facing_max_distance.left_frame: left_hand_palm_link
-    tasks.Facing_max_distance.right_frame: right_hand_palm_link
+    tasks.Facing_max_distance.left_frame: left_grasping_frame
+    tasks.Facing_max_distance.right_frame: right_grasping_frame
     tasks.Facing_max_distance.left_pointing_axis: [0.0, 0.0, -1.0]
     tasks.Facing_max_distance.right_pointing_axis: [0.0, 0.0, 1.0]
     tasks.Facing_max_distance.min_distance: 0.02
@@ -193,14 +193,14 @@ task_priority_controller:
     tasks.left_pose.enabled: true
     tasks.left_pose.priority: 3.0
     tasks.left_pose.group: left
-    tasks.left_pose.frame_id: left_hand_palm_link
+    tasks.left_pose.frame_id: left_grasping_frame
     tasks.left_pose.gain: [1.0, 1.0, 1.0, 0.7, 0.7, 0.7]
 
     tasks.right_pose.plugin: task_priority_kinematic_control/EndEffectorPoseTask
     tasks.right_pose.enabled: true
     tasks.right_pose.priority: 4.0
     tasks.right_pose.group: right
-    tasks.right_pose.frame_id: right_hand_palm_link
+    tasks.right_pose.frame_id: right_grasping_frame
     tasks.right_pose.gain: [1.0, 1.0, 1.0, 0.7, 0.7, 0.7]
 
     # Align the slot and tip axes with the line between their controlled points.
@@ -208,8 +208,8 @@ task_priority_controller:
     tasks.Facing_pointing.enabled: false
     tasks.Facing_pointing.priority: 5.0
     tasks.Facing_pointing.group: bimanual
-    tasks.Facing_pointing.left_frame: left_hand_palm_link
-    tasks.Facing_pointing.right_frame: right_hand_palm_link
+    tasks.Facing_pointing.left_frame: left_grasping_frame
+    tasks.Facing_pointing.right_frame: right_grasping_frame
     tasks.Facing_pointing.left_pointing_axis: [0.0, 0.0, -1.0]
     tasks.Facing_pointing.right_pointing_axis: [0.0, 0.0, 1.0]
     tasks.Facing_pointing.min_distance: 0.02
@@ -221,8 +221,8 @@ task_priority_controller:
     tasks.Facing_roll.enabled: false
     tasks.Facing_roll.priority: 6.0
     tasks.Facing_roll.group: bimanual
-    tasks.Facing_roll.left_frame: left_hand_palm_link
-    tasks.Facing_roll.right_frame: right_hand_palm_link
+    tasks.Facing_roll.left_frame: left_grasping_frame
+    tasks.Facing_roll.right_frame: right_grasping_frame
     tasks.Facing_roll.left_pointing_axis: [0.0, 0.0, -1.0]
     tasks.Facing_roll.right_pointing_axis: [0.0, 0.0, 1.0]
     tasks.Facing_roll.min_distance: 0.02
@@ -239,8 +239,8 @@ task_priority_controller:
     tasks.Facing_distance.enabled: false
     tasks.Facing_distance.priority: 7.0
     tasks.Facing_distance.group: bimanual
-    tasks.Facing_distance.left_frame: left_hand_palm_link
-    tasks.Facing_distance.right_frame: right_hand_palm_link
+    tasks.Facing_distance.left_frame: left_grasping_frame
+    tasks.Facing_distance.right_frame: right_grasping_frame
     tasks.Facing_distance.left_pointing_axis: [0.0, 0.0, -1.0]
     tasks.Facing_distance.right_pointing_axis: [0.0, 0.0, 1.0]
     tasks.Facing_distance.min_distance: 0.02
@@ -255,7 +255,7 @@ task_priority_controller:
     tasks.left_pose_limits.group: left
     tasks.left_pose_limits.debug: true
     tasks.left_pose_limits.publish_marker_rate: 2.0  # Hz
-    tasks.left_pose_limits.frame_id: left_hand_palm_link
+    tasks.left_pose_limits.frame_id: left_grasping_frame
     tasks.left_pose_limits.axes: [true, true, true, false, false, false]
     tasks.left_pose_limits.threshold: [0.05, 0.05, 0.05, 0.2, 0.2, 0.2]  # m / rad
     tasks.left_pose_limits.activation_margin: [0.01, 0.01, 0.01, 0.03, 0.03, 0.03]
@@ -268,21 +268,21 @@ task_priority_controller:
     tasks.right_ee_position.enabled: false
     tasks.right_ee_position.priority: 9.0
     tasks.right_ee_position.group: right
-    tasks.right_ee_position.frame_id: right_hand_palm_link
+    tasks.right_ee_position.frame_id: right_grasping_frame
     tasks.right_ee_position.gain: [0.5, 0.5, 0.5]
 
     tasks.left_ee_position.plugin: task_priority_kinematic_control/EndEffectorPositionTask
     tasks.left_ee_position.enabled: false
     tasks.left_ee_position.priority: 10.0
     tasks.left_ee_position.group: left
-    tasks.left_ee_position.frame_id: left_hand_palm_link
+    tasks.left_ee_position.frame_id: left_grasping_frame
     tasks.left_ee_position.gain: [0.5, 0.5, 0.5]
 
     tasks.right_position_norm.plugin: task_priority_kinematic_control/FramePositionNormLimitsTask
     tasks.right_position_norm.enabled: false
     tasks.right_position_norm.priority: 11.0
     tasks.right_position_norm.group: right
-    tasks.right_position_norm.frame_id: right_hand_palm_link
+    tasks.right_position_norm.frame_id: right_grasping_frame
     tasks.right_position_norm.axes: [true, true, true]
     tasks.right_position_norm.threshold: [0.05]  # radius (m)
     tasks.right_position_norm.activation_margin: [0.01]
@@ -298,7 +298,7 @@ task_priority_controller:
     tasks.left_position_norm.enabled: false
     tasks.left_position_norm.priority: 12.0
     tasks.left_position_norm.group: left
-    tasks.left_position_norm.frame_id: left_hand_palm_link
+    tasks.left_position_norm.frame_id: left_grasping_frame
     tasks.left_position_norm.axes: [true, true, true]
     tasks.left_position_norm.threshold: [0.05]  # radius (m)
     tasks.left_position_norm.activation_margin: [0.01]
@@ -316,7 +316,7 @@ task_priority_controller:
     tasks.right_pose_limits.group: right
     tasks.right_pose_limits.debug: true
     tasks.right_pose_limits.publish_marker_rate: 2.0  # Hz
-    tasks.right_pose_limits.frame_id: right_hand_palm_link
+    tasks.right_pose_limits.frame_id: right_grasping_frame
     tasks.right_pose_limits.axes: [true, true, true, false, false, false]
     tasks.right_pose_limits.threshold: [0.05, 0.05, 0.05, 0.2, 0.2, 0.2]  # m / rad
     tasks.right_pose_limits.activation_margin: [0.01, 0.01, 0.01, 0.03, 0.03, 0.03]
@@ -329,7 +329,7 @@ task_priority_controller:
     tasks.right_orientation_norm.enabled: false
     tasks.right_orientation_norm.priority: 14.0
     tasks.right_orientation_norm.group: right
-    tasks.right_orientation_norm.frame_id: right_hand_palm_link
+    tasks.right_orientation_norm.frame_id: right_grasping_frame
     tasks.right_orientation_norm.axes: [true, true, true]
     tasks.right_orientation_norm.threshold: [0.2]  # max angle (rad)
     tasks.right_orientation_norm.activation_margin: [0.03]
@@ -345,7 +345,7 @@ task_priority_controller:
     tasks.left_orientation_norm.enabled: false
     tasks.left_orientation_norm.priority: 15.0
     tasks.left_orientation_norm.group: left
-    tasks.left_orientation_norm.frame_id: left_hand_palm_link
+    tasks.left_orientation_norm.frame_id: left_grasping_frame
     tasks.left_orientation_norm.axes: [true, true, true]
     tasks.left_orientation_norm.threshold: [0.2]  # max angle (rad)
     tasks.left_orientation_norm.activation_margin: [0.03]

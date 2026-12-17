@@ -96,7 +96,7 @@ service, then configures it to inactive.
 ## Dex3 description and simulation
 
 The robot description uses the Dex3 URDF. Each arm's seven-joint TPIK chain
-runs from `torso_link` to `left_hand_palm_link` or `right_hand_palm_link`.
+runs from `torso_link` to `left_grasping_frame` or `right_grasping_frame`.
 ros2_control provides the 29 body joints. The Dex3 simulator adds the finger
 positions to `/joint_states` at about 30 Hz. Set `no_hand_joint_states:=true`
 to disable that publisher.
@@ -143,10 +143,9 @@ Select `/controller_manager` in Controller Manager and activate
 `task_priority_controller` before using the task table. The table lists
 the ten configured G1 tasks and supports enable, disable and reorder.
 The GCS launches the installed `task_priority_kinematic_control_rqt` plugin
-with its empty namespace and remaps its Alpha parameter, task and output
-endpoints to the G1 for this process. The table's services already use root
-names such as `/list_tasks`. The Cartesian planning tabs retain the Alpha
-frame defaults. Use the action goals below for G1 planning.
+with the G1 description profile and empty namespace. The panel uses root
+services such as `/list_tasks`, G1 grasping frames and the world reference
+frame for its Cartesian planning tabs.
 
 MuJoCo loads the meshes from the installed `cirtesub_stonefish` share. If the
 share lacks the assets, set `G1_ZIP_TIE_ASSET_DIR` to the source
@@ -209,11 +208,28 @@ choose left pointing −Z and right pointing +Z.
 | 9 | `right_nominal` | Joint nominal |
 
 The simulator publishes `/g1/brida/head_insertion_pose` in
-`left_hand_palm_link` and `/g1/brida/tip_offset_pose` in
-`right_hand_palm_link`. Both poses follow the simulated geometry, with +Z
+`left_grasping_frame` and `/g1/brida/tip_offset_pose` in
+`right_grasping_frame`. Both poses follow the simulated geometry, with +Z
 along insertion and X across the strip. The relay uses the material tip for
 `Facing_max_distance` and shifts the right controlled point back 11 cm
-along tip −Z for pointing, roll and distance.
+along tip −Z for pointing, roll and distance. The grasping frames retain
+palm orientation. The simulator subtracts the fixed palm-to-grasp translation
+from each palm-relative feature position before publishing, so composing the
+new frame and offset recovers the same physical feature. The 11 cm shift
+remains along the material tip axis, independent of the grasping-frame origin.
+The palm-relative HAND_OFFSETS still locate the physical support and strip
+grip for MuJoCo grasp assistance.
+
+The fixed grasping-frame origins in the palm are (0.131408, -0.051200,
+-0.005638) m on the left and (0.101430, 0.043836, 0.002559) m on the right.
+They are the midpoint of the two non-thumb pad capsule centres: average each
+GRASP_PADS endpoint pair, apply the Dex3 middle/index joint transforms at
+GRASP_ANGLES in standing_pose.py, then average the two palm-relative centres.
+They lie about 20 mm and 13 mm from the respective hand capsule endpoints,
+and 22 mm and 20 mm from the physical HAND_OFFSETS. The collision capsule
+geometry is unchanged. The planning markers render the Dex3 hand in the fitted
+pinch relative to these frames (with the inverse feature offset in facing mode).
+Both planning markers and Cartesian goals use world.
 At the fitted standing grasp the material tip is 0.5115 m from the slot,
 above the maximum-distance task's 0.45 m activation threshold.
 
@@ -228,9 +244,9 @@ ros2 control switch_controllers --activate task_priority_controller
 ```
 
 The planner lifecycle server configures and activates automatically.
-Use `left_arm` or `right_arm` and a reachable palm pose in `world`.
+Use `left_arm` or `right_arm` and a reachable grasping-frame pose in `world`.
 For example, adjust the position and orientation below to the measured
-starting pose from `ros2 run tf2_ros tf2_echo world left_hand_palm_link`.
+starting pose from `ros2 run tf2_ros tf2_echo world left_grasping_frame`.
 
 ```bash
 ros2 action send_goal /manipulation/plan_cartesian_trajectory \

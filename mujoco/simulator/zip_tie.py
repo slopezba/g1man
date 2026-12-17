@@ -18,6 +18,11 @@ HEAD_INSERTION = 'brida_head_insertion'
 TIP = 'brida_tip'
 GRASP_FROM_TIP = 0.15  # m measured along the undeformed strip
 HANDS = ('left_hand_palm_link', 'right_hand_palm_link')
+# Fixed TPIK frames, matching g1_collision_frames.xacro. HAND_OFFSETS below
+# remain palm-relative because the physical grasp and weld use MuJoCo palm bodies.
+GRASPING_FRAMES = ('left_grasping_frame', 'right_grasping_frame')
+GRASPING_OFFSETS = ((0.131408, -0.051200, -0.005638),
+                    (0.101430, 0.043836, 0.002559))
 # Support center in the left palm and strip grip in the right palm, in metres.
 HAND_OFFSETS = ((0.12096581, -0.03605042, 0.00744284),
                 (0.08992915, 0.03623357, 0.01669962))

@@ -82,6 +82,7 @@ def print_geometry(tie):
 def check_facing_offsets(tie):
     from builtin_interfaces.msg import Time
 
+    from zip_tie import GRASPING_FRAMES, GRASPING_OFFSETS
     from zip_tie_ros import facing_offset_poses
 
     data = mj.MjData(tie.model)
@@ -99,11 +100,11 @@ def check_facing_offsets(tie):
                 (tip.xpos, tip_direction, tip.xmat.reshape(3, 3)[:, 0]))
 
     positions = []
-    for msg, frame, (position, direction, width_axis) in zip(
-        facing_offset_poses(data, Time()), HANDS, expected,
+    for msg, frame, palm_name, offset, (position, direction, width_axis) in zip(
+        facing_offset_poses(data, Time()), GRASPING_FRAMES, HANDS, GRASPING_OFFSETS, expected,
     ):
         assert msg.header.frame_id == frame
-        palm = data.body(frame)
+        palm = data.body(palm_name)
         palm_rotation = palm.xmat.reshape(3, 3)
         p, q = msg.pose.position, msg.pose.orientation
         quat = np.array([q.w, q.x, q.y, q.z])
@@ -114,10 +115,10 @@ def check_facing_offsets(tie):
         world_axes = palm_rotation @ axes
         np.testing.assert_allclose(world_axes[:, 2], direction, atol=1e-10)
         np.testing.assert_allclose(world_axes[:, 0], width_axis, atol=1e-10)
-        positions.append(palm.xpos + palm_rotation @ [p.x, p.y, p.z])
+        positions.append(palm.xpos + palm_rotation @ (np.array([p.x, p.y, p.z]) + offset))
         np.testing.assert_allclose(positions[-1], position, atol=1e-10)
         print(f'{frame}: quaternion norm {np.linalg.norm(quat):.6f}, '
-              f'+Z in palm {axes[:, 2].round(4)}, insertion dot {world_axes[:, 2] @ direction:.6f}')
+              f'+Z in grasping frame {axes[:, 2].round(4)}, insertion dot {world_axes[:, 2] @ direction:.6f}')
     distance = np.linalg.norm(positions[1] - positions[0])
     threshold = 'below' if distance < 0.45 else 'at or above'
     print(f'Initial slot-to-tip distance {distance:.4f} m ({threshold} 0.45 m)')

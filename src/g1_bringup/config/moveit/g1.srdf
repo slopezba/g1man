@@ -2,10 +2,10 @@
 <robot name="g1_29dof_ros2_control">
   <virtual_joint name="world_joint" type="floating" parent_frame="world" child_link="pelvis" />
   <group name="left_arm">
-    <chain base_link="torso_link" tip_link="left_hand_palm_link" />
+    <chain base_link="torso_link" tip_link="left_grasping_frame" />
   </group>
   <group name="right_arm">
-    <chain base_link="torso_link" tip_link="right_hand_palm_link" />
+    <chain base_link="torso_link" tip_link="right_grasping_frame" />
   </group>
   <group name="both_arms">
     <group name="left_arm" />

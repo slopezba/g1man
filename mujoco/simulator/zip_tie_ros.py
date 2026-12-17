@@ -1,4 +1,4 @@
-"""Publish the zip tie geometry and palm-relative facing offsets."""
+"""Publish the zip tie geometry and grasping-frame facing offsets."""
 
 import mujoco as mj
 import rclpy
@@ -10,7 +10,7 @@ from std_msgs.msg import String
 from tf2_ros import Buffer, TransformException, TransformListener
 from visualization_msgs.msg import Marker, MarkerArray
 
-from zip_tie import HANDS, HEAD, HEAD_INSERTION, TIP, quaternion
+from zip_tie import GRASPING_FRAMES, GRASPING_OFFSETS, HANDS, HEAD, HEAD_INSERTION, TIP, quaternion
 
 
 def site_pose(data, site_name, frame, stamp, axis_signs=(1, 1, 1)):
@@ -33,6 +33,11 @@ def facing_offset_poses(data, stamp):
     # As in Stonefish, rotate the material tip by 180 deg about local X.
     # Insertion +Z then follows the strip from the last joint to the tip.
     tip = site_pose(data, TIP, HANDS[1], stamp, axis_signs=(1, -1, -1))
+    for message, frame, offset in zip((head, tip), GRASPING_FRAMES, GRASPING_OFFSETS):
+        message.header.frame_id = frame
+        for axis, value in zip('xyz', offset):
+            position = message.pose.position
+            setattr(position, axis, getattr(position, axis) - value)
     return head, tip
 
 

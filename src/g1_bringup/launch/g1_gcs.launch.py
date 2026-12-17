@@ -1,6 +1,3 @@
-from pathlib import Path
-
-import yaml
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, ExecuteProcess, IncludeLaunchDescription, OpaqueFunction
 from launch.conditions import IfCondition
@@ -27,26 +24,12 @@ def launch_rqt(context):
         actions.append(Node(package='rqt_controller_manager', executable='rqt_controller_manager',
                             name='rqt_controller_manager', output='screen'))
     if task_panel:
-        bringup = Path(FindPackageShare('g1_bringup').perform(context))
-        with (bringup / 'config' / 'g1_controllers.yaml').open(encoding='utf-8') as stream:
-            controller = yaml.safe_load(stream)['task_priority_controller']['ros__parameters']
-        # The unnamespaced panel already uses root services such as /list_tasks.
-        # Humble requires exact ROS remaps for the remaining Alpha endpoints.
-        endpoints = ['/task_priority_controller/get_parameters',
-                     '/task_priority_controller/set_parameters',
-                     '/task_priority/output']
-        endpoints.extend(f'/task_priority/tasks/{task}/{endpoint}'
-                         for task in controller['task_ids']
-                         for endpoint in ('state', 'target', 'joint_target'))
-        endpoints.extend(f'/task_priority/tasks/{task}/facing_target'
-                         for task in controller['task_ids'] if task.startswith('Facing_'))
-        remaps = [arg for name in endpoints for arg in ('-r', f'/alpha/controller{name}:={name}')]
         actions.append(ExecuteProcess(
             cmd=[FindExecutable(name='rqt'), '--standalone',
-                 'task_priority_kinematic_control_rqt/TaskPriorityPanel', '--ros-args', *remaps],
+                 'task_priority_kinematic_control_rqt/TaskPriorityPanel'],
             additional_env={
                 'TASK_PRIORITY_RQT_ROBOT_NAMESPACE': '',
-                'TASK_PRIORITY_RQT_DESCRIPTION_PROFILE': '',
+                'TASK_PRIORITY_RQT_DESCRIPTION_PROFILE': 'g1',
             },
             name='task_priority_rqt', output='screen',
         ))
