@@ -69,15 +69,12 @@ shifts during standing teleop. Joint-limit repulsion enters 0.10 rad before
 the bound and targets 0.15 rad inside it, using the CIRTESUB gain of 1 s⁻¹
 for gentle recovery and hysteresis around the activation threshold.
 
-The controller checks 15 capsules covering the upper arms, forearms, wrists,
-Dex3 hands, chest, head, pelvis, thighs and shanks. The thigh and shank
-capsules are fitted to the hip-yaw and knee STL meshes. The symmetric hand
-capsules approximate the palm and fingers in the standing and zip-tie poses.
-Connected volumes at the shoulders, elbows, wrists, pelvis and knees are
-excluded where their capsules overlap by design. The pelvis capsule is fixed
-to `torso_link` at neutral waist. The shared TPIK backend currently receives
-only arm joint positions, so leg capsules use zero leg joint angles in its
-kinematics. The FastSAC policy moves the actual legs independently.
+The controller checks 11 capsules covering the upper arms, forearms, wrists,
+Dex3 hands, chest, head and pelvis. The compact mirrored hand capsules
+approximate the palm and fingers in the standing and zip-tie poses.
+Connected volumes at the shoulders, elbows and wrists are excluded where
+their capsules overlap by design. The pelvis capsule is fixed to
+`torso_link` at neutral waist.
 
 Repulsion starts at 45 mm of surface clearance and releases at about 60 mm.
 This leaves 25 mm of approach margin before the 20 mm diagnostic safety
@@ -166,8 +163,9 @@ backs off the preload. Elliptic contact friction handles sliding and twisting
 as the strip flexes between the hands.
 
 The offline check uses the simulator's bridge step and 5 ms timestep with
-FastSAC and no pelvis support. It checks the initial offset frames and
-insertion axes, reports slot-to-tip distance and initial pad penetration, then
+FastSAC and no pelvis support. It checks the published brida feature frames and
+insertion axes, reports the initial grasping-frame separation, slot-to-tip distance
+and pad penetration, then
 measures palm-relative drift, finger velocity RMS, minimum pelvis height and
 MuJoCo warnings during 20 seconds each of standing and repeated arm motion.
 The release trials open each hand while checking the opposite grasp, then
@@ -187,9 +185,10 @@ python3 mujoco/simulator/check_zip_tie.py --trial standing --standing-seconds 20
 ros2 launch g1_bringup g1_tpik.launch.py scene:=zip_tie facing:=true
 ```
 
-`facing` defaults to `false` and requires `scene:=zip_tie` when enabled.
-Bringup enables the four facing tasks, starts the offset relay and enables
-both offsets on each task. It starts with `left_pose` and `right_pose` disabled.
+`facing` defaults to `false` and can be enabled in any scene.
+Bringup enables the four facing tasks with both offset flags false. The
+tasks operate directly on the fixed grasping frames. It starts with
+`left_pose` and `right_pose` disabled, with their offset flags false as well.
 Activate TPIK as above. The existing Cartesian markers command the pose
 tasks. Use the Task Priority Control facing controls or publish a
 `FacingTarget` on `/task_priority/tasks/<id>/facing_target` to command pointing,
@@ -209,29 +208,20 @@ choose left pointing −Z and right pointing +Z.
 | 8 | `left_nominal` | Joint nominal |
 | 9 | `right_nominal` | Joint nominal |
 
-The simulator publishes `/g1/brida/head_insertion_pose` in
+The simulator continues publishing `/g1/brida/head_insertion_pose` in
 `left_grasping_frame` and `/g1/brida/tip_pose` in
-`right_grasping_frame`. Both poses follow the simulated geometry, with +Z
-along insertion and X across the strip. The relay uses the material tip for
-`Facing_max_distance` and shifts the right controlled point back 11 cm
-along tip −Z for pointing, roll and distance. The grasping frames retain
-palm orientation. The simulator subtracts the fixed palm-to-grasp translation
-from each palm-relative feature position before publishing, so composing the
-new frame and offset recovers the same physical feature. The 11 cm shift
-remains along the material tip axis, independent of the grasping-frame origin.
-The palm-relative HAND_OFFSETS still locate the physical support and strip
-grip for MuJoCo grasp assistance.
+`right_grasping_frame` for geometry diagnostics. Facing control uses the
+grasping-frame origins and orientations directly, so the distance targets
+refer to separation between the hands.
 
 The fixed grasping-frame origins in the palm are (0.131408, -0.051200,
 -0.005638) m on the left and (0.101430, 0.043836, 0.002559) m on the right.
 They are the midpoint of the two non-thumb pad capsule centres: average each
 GRASP_PADS endpoint pair, apply the Dex3 middle/index joint transforms at
 GRASP_ANGLES in standing_pose.py, then average the two palm-relative centres.
-They lie about 22 mm and 20 mm from the physical HAND_OFFSETS. The planning markers render the Dex3 hand in the fitted
-pinch relative to these frames (with the inverse feature offset in facing mode).
-Both planning markers and Cartesian goals use world.
-At the fitted standing grasp the material tip is 0.5115 m from the slot,
-below the maximum-distance task's 0.53 m activation threshold.
+They lie about 22 mm and 20 mm from the physical grip locations.
+The planning markers render the Dex3 hand in the fitted pinch relative
+to these frames. Both planning markers and Cartesian goals use world.
 
 ## Cartesian planning
 
@@ -264,7 +254,7 @@ ros2 action send_goal /manipulation/plan_bimanual_cartesian_trajectory \
   "{left_pointing_axis: {z: -1.0}, right_pointing_axis: {z: 1.0}, roll_angle: 0.0, distance: 0.20, pointing_tolerance: 0.10, roll_tolerance: 0.15, distance_tolerance: 0.02, execution_backend: facing, use_stpik: true, execute: true}"
 ```
 
-The facing planner uses the relayed offsets on all four facing tasks.
+The facing planner uses the grasping frames directly on all four facing tasks.
 The pose tasks are disabled in facing mode. For either action,
 `execute: false` requests a plan before execution.
 The controller caps arm velocity at 0.6 rad/s and the planners use

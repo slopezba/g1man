@@ -4,9 +4,13 @@ from dataclasses import dataclass
 from math import isfinite
 
 ZERO = (0.,) * 6
-AXES = dict(hat_horizontal=6, hat_vertical=7, surge=4, sway=3, heave=1, yaw=0, roll=3, pitch=4, lt=2, rt=5)
+AXES = dict(hat_horizontal=6, surge=4, sway=3, heave=1, yaw=0, roll=3, pitch=4, lt=2, rt=5)
 BUTTONS = dict(lb=4, rb=5, y=3, x=2, b=1)
 SCALES = dict(surge=1., sway=-1., heave=1., yaw=-1., roll=-1., pitch=-1.)
+NOMINAL_ARM_AXES = (0, 1, 4, 3)
+NOMINAL_ARM_SCALES = (0.3, -0.3, -0.3, -0.3)
+NOMINAL_WRIST_AXES = (4, 3, 1)
+NOMINAL_WRIST_SCALES = (0.3, -0.3, 0.3)
 
 
 @dataclass(frozen=True)
@@ -15,7 +19,6 @@ class Edges:
     hand: int | None = None
     enable: bool = False
     nominal: int | None = None
-    group: int | None = None
 
 
 class JoyMapping:
@@ -33,8 +36,6 @@ class JoyMapping:
         self.toggle = False
         self.hat_combo = None
         self.nominal_combo = None
-        self.group_combo = None
-        self.joint_group = 0
 
     def axis(self, name):
         index = self.axes.get(name, -1)
@@ -56,33 +57,26 @@ class JoyMapping:
         combo = (0 if hat > 0 else 1, rb) if abs(hat) > 0.5 and rb != self.lb else None
         x, b = pressed('x'), pressed('b')
         nominal = (0 if x else 1) if x != b and not (rb or self.lb) else None
-        vertical = self.axis('hat_vertical')
-        group = None
-        if not (rb or self.lb):
-            if abs(hat) > 0.5:
-                group = 0 if hat > 0 else 2
-            elif vertical > 0.5:
-                group = 1
         hand, enable = combo if combo is not None and combo != self.hat_combo else (None, False)
         edges = Edges(toggle and not self.toggle, hand, enable,
-                      nominal if nominal != self.nominal_combo else None,
-                      group if group != self.group_combo else None)
-        self.nominal_combo, self.group_combo = nominal, group
+                      nominal if nominal != self.nominal_combo else None)
+        self.nominal_combo = nominal
         self.toggle, self.hat_combo = toggle, combo
         return edges
 
-    def joint_velocity(self, now, axes, scales, deadzone):
+    def joint_velocity(self, now, arm_axes=NOMINAL_ARM_AXES, arm_scales=NOMINAL_ARM_SCALES,
+                       wrist_axes=NOMINAL_WRIST_AXES, wrist_scales=NOMINAL_WRIST_SCALES,
+                       deadzone=0.05):
         velocity = [0.] * 7
         if now - self.last_input >= self.timeout:
             return velocity
-        first = 3 * self.joint_group
-        for index in range(first, min(first + 3, 7)):
-            axis = axes[index]
+        first, axes, scales = (4, wrist_axes, wrist_scales) if self.lb else (0, arm_axes, arm_scales)
+        for index, (axis, scale) in enumerate(zip(axes, scales), start=first):
             if not 0 <= axis < len(self.values) or not isfinite(self.values[axis]):
                 return [0.] * 7
             value = self.values[axis]
             if abs(value) >= deadzone:
-                velocity[index] = value * scales[index]
+                velocity[index] = value * scale
         return velocity
 
     def hand_velocity(self, now):

@@ -119,10 +119,6 @@ task_priority_controller:
       - torso
       - pelvis
       - head
-      - left_thigh
-      - left_shank
-      - right_thigh
-      - right_shank
     tasks.self_collision_avoidance.capsules.left_upper_arm.start_frame: left_upper_arm_capsule_start
     tasks.self_collision_avoidance.capsules.left_upper_arm.end_frame: left_elbow_link
     tasks.self_collision_avoidance.capsules.left_upper_arm.radius: 0.043
@@ -156,25 +152,9 @@ task_priority_controller:
     tasks.self_collision_avoidance.capsules.head.start_frame: head_capsule_lower
     tasks.self_collision_avoidance.capsules.head.end_frame: head_capsule_upper
     tasks.self_collision_avoidance.capsules.head.radius: 0.080
-    tasks.self_collision_avoidance.capsules.left_thigh.start_frame: left_thigh_capsule_start
-    tasks.self_collision_avoidance.capsules.left_thigh.end_frame: left_thigh_capsule_end
-    tasks.self_collision_avoidance.capsules.left_thigh.radius: 0.061
-    tasks.self_collision_avoidance.capsules.left_shank.start_frame: left_shank_capsule_start
-    tasks.self_collision_avoidance.capsules.left_shank.end_frame: left_shank_capsule_end
-    tasks.self_collision_avoidance.capsules.left_shank.radius: 0.058
-    tasks.self_collision_avoidance.capsules.right_thigh.start_frame: right_thigh_capsule_start
-    tasks.self_collision_avoidance.capsules.right_thigh.end_frame: right_thigh_capsule_end
-    tasks.self_collision_avoidance.capsules.right_thigh.radius: 0.061
-    tasks.self_collision_avoidance.capsules.right_shank.start_frame: right_shank_capsule_start
-    tasks.self_collision_avoidance.capsules.right_shank.end_frame: right_shank_capsule_end
-    tasks.self_collision_avoidance.capsules.right_shank.radius: 0.058
     # The plugin checks all unordered pairs except these.
     # Exclude connected body volumes and the shoulder mounts in the torso.
     tasks.self_collision_avoidance.ignored_collision_pairs:
-      - "left_thigh,pelvis"
-      - "right_thigh,pelvis"
-      - "left_thigh,left_shank"
-      - "right_thigh,right_shank"
       - "torso,pelvis"
       - "torso,head"
       - "pelvis,head"
@@ -191,13 +171,15 @@ task_priority_controller:
       - "right_wrist,right_hand"
       - "right_upper_arm,torso"
 
-    # Cap the slot-to-tip separation before the pose tasks.
+    # Cap the grasping-frame separation before the pose tasks.
     tasks.Facing_max_distance.plugin: task_priority_kinematic_control/FacingDistanceTask
     tasks.Facing_max_distance.enabled: false
     tasks.Facing_max_distance.priority: 2.0
     tasks.Facing_max_distance.group: bimanual
     tasks.Facing_max_distance.left_frame: left_grasping_frame
     tasks.Facing_max_distance.right_frame: right_grasping_frame
+    tasks.Facing_max_distance.use_left_offset: false
+    tasks.Facing_max_distance.use_right_offset: false
     tasks.Facing_max_distance.left_pointing_axis: [0.0, 0.0, -1.0]
     tasks.Facing_max_distance.right_pointing_axis: [0.0, 0.0, 1.0]
     tasks.Facing_max_distance.min_distance: 0.02
@@ -214,6 +196,7 @@ task_priority_controller:
     tasks.left_pose.priority: 3.0
     tasks.left_pose.group: left
     tasks.left_pose.frame_id: left_grasping_frame
+    tasks.left_pose.use_offset: false
     tasks.left_pose.gain: [1.0, 1.0, 1.0, 0.7, 0.7, 0.7]
 
     tasks.right_pose.plugin: task_priority_kinematic_control/EndEffectorPoseTask
@@ -221,15 +204,18 @@ task_priority_controller:
     tasks.right_pose.priority: 4.0
     tasks.right_pose.group: right
     tasks.right_pose.frame_id: right_grasping_frame
+    tasks.right_pose.use_offset: false
     tasks.right_pose.gain: [1.0, 1.0, 1.0, 0.7, 0.7, 0.7]
 
-    # Align the slot and tip axes with the line between their controlled points.
+    # Align the grasping-frame pointing axes with the line between their origins.
     tasks.Facing_pointing.plugin: task_priority_kinematic_control/FacingPointingTask
     tasks.Facing_pointing.enabled: false
     tasks.Facing_pointing.priority: 5.0
     tasks.Facing_pointing.group: bimanual
     tasks.Facing_pointing.left_frame: left_grasping_frame
     tasks.Facing_pointing.right_frame: right_grasping_frame
+    tasks.Facing_pointing.use_left_offset: false
+    tasks.Facing_pointing.use_right_offset: false
     tasks.Facing_pointing.left_pointing_axis: [0.0, 0.0, -1.0]
     tasks.Facing_pointing.right_pointing_axis: [0.0, 0.0, 1.0]
     tasks.Facing_pointing.min_distance: 0.02
@@ -243,6 +229,8 @@ task_priority_controller:
     tasks.Facing_roll.group: bimanual
     tasks.Facing_roll.left_frame: left_grasping_frame
     tasks.Facing_roll.right_frame: right_grasping_frame
+    tasks.Facing_roll.use_left_offset: false
+    tasks.Facing_roll.use_right_offset: false
     tasks.Facing_roll.left_pointing_axis: [0.0, 0.0, -1.0]
     tasks.Facing_roll.right_pointing_axis: [0.0, 0.0, 1.0]
     tasks.Facing_roll.min_distance: 0.02
@@ -254,13 +242,15 @@ task_priority_controller:
     tasks.Facing_roll.hold_at: 0.349066
     tasks.Facing_roll.max_repulsive_velocity: 0.3
 
-    # Track Euclidean distance using the tip shifted by the offset relay.
+    # Track Euclidean distance between the grasping frames.
     tasks.Facing_distance.plugin: task_priority_kinematic_control/FacingDistanceTask
     tasks.Facing_distance.enabled: false
     tasks.Facing_distance.priority: 7.0
     tasks.Facing_distance.group: bimanual
     tasks.Facing_distance.left_frame: left_grasping_frame
     tasks.Facing_distance.right_frame: right_grasping_frame
+    tasks.Facing_distance.use_left_offset: false
+    tasks.Facing_distance.use_right_offset: false
     tasks.Facing_distance.left_pointing_axis: [0.0, 0.0, -1.0]
     tasks.Facing_distance.right_pointing_axis: [0.0, 0.0, 1.0]
     tasks.Facing_distance.min_distance: 0.02

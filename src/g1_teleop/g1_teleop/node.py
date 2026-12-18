@@ -16,7 +16,10 @@ from task_priority_kinematic_control.srv import ListTasks, SetTaskEnabled
 
 from unitree_hg.msg import HandCmd, MotorCmd
 
-from .mapping import AXES, BUTTONS, SCALES, ZERO, HandClosure, JoyMapping, NominalControl
+from .mapping import (
+    AXES, BUTTONS, SCALES, ZERO, HandClosure, JoyMapping, NominalControl,
+    NOMINAL_ARM_AXES, NOMINAL_ARM_SCALES, NOMINAL_WRIST_AXES, NOMINAL_WRIST_SCALES,
+)
 
 LEFT_OPEN = (0., 0.314159, 0.523599, -0.471239, -0.523599, -0.471239, -0.523599)
 RIGHT_OPEN = tuple(-angle for angle in LEFT_OPEN)
@@ -70,13 +73,16 @@ class G1Teleop(Node):
                 param(f'hand_closed_pose.{side}', list(closed_pose)), initial_closure)
             self.hand_publishers[task] = self.create_publisher(HandCmd, f'/dex3/{side}/cmd', 1)
         self.nominal_ids = param('nominal_task_ids', ['left_nominal', 'right_nominal'])
-        self.nominal_axes = param('nominal_joint_axes', [0, 1, 4, 0, 1, 4, 0])
-        self.nominal_scales = param('nominal_joint_scales', [-0.3, 0.3, -0.3, -0.3, 0.3, -0.3, -0.3])
+        self.nominal_arm_axes = param('nominal_arm_axes', list(NOMINAL_ARM_AXES))
+        self.nominal_arm_scales = param('nominal_arm_scales', list(NOMINAL_ARM_SCALES))
+        self.nominal_wrist_axes = param('nominal_wrist_axes', list(NOMINAL_WRIST_AXES))
+        self.nominal_wrist_scales = param('nominal_wrist_scales', list(NOMINAL_WRIST_SCALES))
         self.nominal_deadzone = param('nominal_deadzone', 0.05)
         if len(self.nominal_ids) != 2 or len(set(self.nominal_ids)) != 2:
             raise ValueError('Two distinct nominal task IDs required')
-        if len(self.nominal_axes) != 7 or len(self.nominal_scales) != 7:
-            raise ValueError('Seven nominal joint axes and scales required')
+        if (len(self.nominal_arm_axes) != 4 or len(self.nominal_arm_scales) != 4 or
+                len(self.nominal_wrist_axes) != 3 or len(self.nominal_wrist_scales) != 3):
+            raise ValueError('Nominal mapping requires four arm and three wrist axes and scales')
         self.nominals = {}
         self.nominal_publishers = {}
         self.nominal_selected = None
@@ -130,8 +136,6 @@ class G1Teleop(Node):
             self.operation = self.toggle_nominal(self.nominal_ids[edges.nominal])
         elif self.active and edges.hand is not None:
             self.operation = self.change_task(self.task_ids[edges.hand], edges.enable)
-        elif self.nominal_selected is not None and edges.group is not None:
-            self.mapping.joint_group = edges.group
         if self.operation is not None:
             self.stop_nominal()
             self.publish(self.selected)
@@ -191,7 +195,8 @@ class G1Teleop(Node):
             if self.nominal_selected is not None:
                 task = self.nominal_selected
                 velocity = self.mapping.joint_velocity(
-                    now, self.nominal_axes, self.nominal_scales, self.nominal_deadzone)
+                    now, self.nominal_arm_axes, self.nominal_arm_scales,
+                    self.nominal_wrist_axes, self.nominal_wrist_scales, self.nominal_deadzone)
                 self.publish_nominal(task, self.nominals[task].command(
                     velocity, now, self.mapping.timeout))
             else:
@@ -303,7 +308,6 @@ class G1Teleop(Node):
                 raise RuntimeError(response.message)
             self.selected = None
             self.nominal_selected = task
-            self.mapping.joint_group = 0
         self.get_logger().info(f'{task}: {"enabled" if enable else "disabled"}')
 
 

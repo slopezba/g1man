@@ -24,9 +24,12 @@ g1_teleop:
       b: 1
     nominal_task_ids: [left_nominal, right_nominal]
     joint_states_topic: /joint_states
-    # Three joints per D-pad group, in controller joint order.
-    nominal_joint_axes: [0, 1, 4, 0, 1, 4, 0]
-    nominal_joint_scales: [-0.3, 0.3, -0.3, -0.3, 0.3, -0.3, -0.3]
+    # No LB: shoulder pitch, roll, yaw, elbow.
+    nominal_arm_axes: [0, 1, 4, 3]
+    nominal_arm_scales: [0.3, -0.3, -0.3, -0.3]
+    # LB held: wrist roll, pitch, yaw.
+    nominal_wrist_axes: [4, 3, 1]
+    nominal_wrist_scales: [0.3, -0.3, 0.3]
     nominal_deadzone: 0.05
     nominal_target:
       left: [0.2, 0.2, 0.0, 0.6, 0.0, 0.0, 0.0]
@@ -42,7 +45,6 @@ g1_teleop:
       lt: 2
       rt: 5
       hat_horizontal: 6
-      hat_vertical: 7
       surge: 4
       sway: 3
       heave: 1

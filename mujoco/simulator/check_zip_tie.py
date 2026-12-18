@@ -79,7 +79,7 @@ def print_geometry(tie):
     print(f'Root-to-grip chord {chord * 1000:.2f} mm, straight free tail {tail * 1000:.2f} mm')
 
 
-def check_facing_offsets(tie):
+def check_brida_geometry(tie):
     from builtin_interfaces.msg import Time
 
     from zip_tie import GRASPING_FRAMES, GRASPING_OFFSETS
@@ -120,8 +120,12 @@ def check_facing_offsets(tie):
         print(f'{frame}: quaternion norm {np.linalg.norm(quat):.6f}, '
               f'+Z in grasping frame {axes[:, 2].round(4)}, insertion dot {world_axes[:, 2] @ direction:.6f}')
     distance = np.linalg.norm(positions[1] - positions[0])
+    print(f'Initial slot-to-tip distance {distance:.4f} m')
+    grasp_points = [data.body(palm).xpos + data.body(palm).xmat.reshape(3, 3) @ offset
+                    for palm, offset in zip(HANDS, GRASPING_OFFSETS)]
+    distance = np.linalg.norm(grasp_points[1] - grasp_points[0])
     threshold = 'below' if distance < 0.53 else 'at or above'
-    print(f'Initial slot-to-tip distance {distance:.4f} m ({threshold} 0.53 m)')
+    print(f'Initial grasping-frame distance {distance:.4f} m ({threshold} 0.53 m)')
 
 
 def send_hand_target(bridge, hand, closure, now):
@@ -337,7 +341,7 @@ def main():
     print(f'Grasp assist {"on" if args.grasp_assist else "off"}')
     contact_ok = initial_pad_contacts(tie)
     print_geometry(tie)
-    check_facing_offsets(tie)
+    check_brida_geometry(tie)
     if tie.assist is not None:
         check_capture(tie)
     trials = [args.trial] if args.trial else list(HOLD_TRIALS)

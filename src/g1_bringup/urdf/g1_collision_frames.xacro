@@ -30,16 +30,6 @@
   <xacro:capsule_endpoint name="left_forearm_capsule_start" parent="left_elbow_link" xyz="0.025 0.00047 -0.0025"/>
   <xacro:capsule_endpoint name="right_forearm_capsule_start" parent="right_elbow_link" xyz="0.025 -0.00047 -0.0025"/>
 
-  <!-- Fit to the hip-yaw (thigh) and knee (shank) STL vertices. -->
-  <xacro:capsule_endpoint name="left_thigh_capsule_start" parent="left_hip_yaw_link" xyz="0.001 -0.0005 -0.022"/>
-  <xacro:capsule_endpoint name="left_thigh_capsule_end" parent="left_hip_yaw_link" xyz="-0.075 -0.0001 -0.177"/>
-  <xacro:capsule_endpoint name="left_shank_capsule_start" parent="left_knee_link" xyz="0.01 0.0012 0.0002"/>
-  <xacro:capsule_endpoint name="left_shank_capsule_end" parent="left_knee_link" xyz="0.0006 -0.0015 -0.268"/>
-  <xacro:capsule_endpoint name="right_thigh_capsule_start" parent="right_hip_yaw_link" xyz="0.001 0.0005 -0.022"/>
-  <xacro:capsule_endpoint name="right_thigh_capsule_end" parent="right_hip_yaw_link" xyz="-0.075 0.0001 -0.177"/>
-  <xacro:capsule_endpoint name="right_shank_capsule_start" parent="right_knee_link" xyz="0.01 -0.0012 0.0002"/>
-  <xacro:capsule_endpoint name="right_shank_capsule_end" parent="right_knee_link" xyz="0.0006 0.0015 -0.268"/>
-
   <!-- Compact mirrored hand capsules contained within the original hand envelopes. -->
   <xacro:capsule_endpoint name="left_hand_capsule_start" parent="left_hand_palm_link"
                           xyz="0.054 -0.032 -0.002"/>

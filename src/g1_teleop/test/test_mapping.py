@@ -23,7 +23,7 @@ def test_controller_toggle_is_a_combo_edge():
 @pytest.mark.parametrize('hat,hand', [(1., 0), (-1., 1)])
 def test_dpad_edges_and_independent_modifiers(hat, hand):
     mapping = JoyMapping()
-    assert sample(mapping, hat=hat) == Edges(group=0 if hat > 0 else 2)
+    assert sample(mapping, hat=hat) == Edges()
     assert sample(mapping, hat=hat, rb=True) == Edges(False, hand, True)
     assert sample(mapping, hat=hat, rb=True) == Edges()
     assert sample(mapping, hat=hat, lb=True) == Edges(False, hand, False)
@@ -81,7 +81,7 @@ def test_hand_closure_starts_at_grasp_and_holds_after_trigger_use():
     assert hand.positions() == list(range(7))
 
 
-def test_nominal_edges_and_joint_groups():
+def test_nominal_toggle_edges():
     mapping = JoyMapping()
     axes = [0.5, -0.5, 1., 0., 1., 1., 0., 0.]
     assert mapping.ingest(axes, [0, 0, 1, 0, 0, 0], 0.).nominal == 0
@@ -89,17 +89,44 @@ def test_nominal_edges_and_joint_groups():
     assert mapping.ingest(axes, [0, 1, 1, 0, 0, 0], 0.).nominal is None
     assert mapping.ingest(axes, [0, 1, 0, 0, 1, 0], 0.).nominal is None
     assert mapping.ingest(axes, [0, 1, 0, 0, 0, 0], 0.).nominal == 1
-    axes[7] = 1.
-    assert mapping.ingest(axes, [], 0.).group == 1
-    mapping.joint_group = 1
-    bindings = [0, 1, 4, 0, 1, 4, 0]
-    scales = [-0.3, 0.3, -0.3, -0.3, 0.3, -0.3, -0.3]
-    assert mapping.joint_velocity(0., bindings, scales, .05) == pytest.approx(
-        [0., 0., 0., -.15, -.15, -.3, 0.])
-    assert mapping.joint_velocity(.5, bindings, scales, .05) == [0.] * 7
-    mapping.joint_group = 2
-    assert mapping.joint_velocity(0., bindings, scales, .05) == pytest.approx(
-        [0., 0., 0., 0., 0., 0., -.15])
+
+
+@pytest.mark.parametrize('lb,axis,joint,scale', [
+    (False, 0, 0, 0.3),
+    (False, 1, 1, -0.3),
+    (False, 4, 2, -0.3),
+    (False, 3, 3, -0.3),
+    (True, 4, 4, 0.3),
+    (True, 3, 5, -0.3),
+    (True, 1, 6, 0.3),
+    (True, 0, None, 0.),
+])
+def test_nominal_layer_axes(lb, axis, joint, scale):
+    mapping = JoyMapping()
+    axes = [0.] * 8
+    axes[axis] = 0.5
+    mapping.ingest(axes, [0, 0, 0, 0, lb, 0], 1.)
+    expected = [0.] * 7
+    if joint is not None:
+        expected[joint] = 0.5 * scale
+    assert mapping.joint_velocity(1.) == pytest.approx(expected)
+    assert mapping.joint_velocity(1.5) == [0.] * 7
+
+
+def test_nominal_layer_switch_and_dpad():
+    mapping = JoyMapping()
+    axes = [0.5, 0.5, 1., 0.5, 0.5, 1., 1., 1.]
+    assert mapping.ingest(axes, [], 0.) == Edges()
+    assert mapping.joint_velocity(0.) == pytest.approx(
+        [0.15, -0.15, -0.15, -0.15, 0., 0., 0.])
+    assert mapping.ingest(axes, [0, 0, 0, 0, 1, 0], 0.1) == Edges(False, 0, False)
+    assert mapping.joint_velocity(0.1) == pytest.approx(
+        [0., 0., 0., 0., 0.15, -0.15, 0.15])
+    axes[1] = nan
+    mapping.ingest(axes, [0, 0, 0, 0, 1, 0], 0.2)
+    assert mapping.joint_velocity(0.2) == [0.] * 7
+    mapping.ingest([0.01] * 8, [], 0.3)
+    assert mapping.joint_velocity(0.3) == [0.] * 7
 
 
 def test_nominal_feedback_hold_and_restore():

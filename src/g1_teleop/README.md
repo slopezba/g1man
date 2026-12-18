@@ -17,7 +17,6 @@ ros2 launch g1_bringup g1_gcs.launch.py scene:=zip_tie
 | Left stick up/down and left/right | Move along Z and rotate in yaw |
 | LB + right stick left/right and up/down | Rotate in roll and pitch |
 | X / B (no bumpers) | Toggle and select left / right nominal task |
-| D-pad left / up / right (nominal mode, no bumpers) | Select joint group 1 / 2 / 3 |
 | RT | Close the selected hand |
 | LT | Open the selected hand |
 
@@ -28,21 +27,24 @@ goes to zero after 0.5 seconds without a joystick message.
 
 When the controller is activated from the gamepad, both nominal tasks start
 disabled, as in CIRTESUB teleop. X/B enables the corresponding task and
-selects it for joint commands, starting at group 1. Press the same button again
+selects it for joint commands. Press the same button again
 to disable it and restore its configured preset. Selecting a pose task or the
 other nominal task stops the previous joint feedforward. Nominal tasks remain
 enabled independently. Disable the corresponding higher-priority pose task
 with LB + D-pad left/right if direct joint motion is required.
 
-| Joint group | Left stick horizontal | Left stick vertical | Right stick vertical |
-|---|---|---|---|
-| D-pad left | Shoulder pitch | Shoulder roll | Shoulder yaw |
-| D-pad up | Elbow | Wrist roll | Wrist pitch |
-| D-pad right | Wrist yaw | — | — |
+| Stick axis | No LB | LB held |
+|---|---|---|
+| Left horizontal (axis 0) | Shoulder pitch (+0.3) | — |
+| Left vertical (axis 1) | Shoulder roll (−0.3) | Wrist yaw (+0.3) |
+| Right vertical (axis 4) | Shoulder yaw (−0.3) | Wrist roll (+0.3) |
+| Right horizontal (axis 3) | Elbow (−0.3) | Wrist pitch (−0.3) |
 
-The default joint rates are ±0.3 rad/s, with signs and axes configurable in
-the YAML. Move one stick axis to command one joint, or combine axes within
-a group. As in CIRTESUB, each command carries the measured joint positions
+The numbers are velocity scales in rad/s at a joystick axis value of +1.
+Axes and scales are configurable in the YAML. In nominal mode, LB selects
+the wrist layer and stick commands go exclusively to the selected nominal
+task. LB + D-pad left/right still disables the corresponding pose task.
+As in CIRTESUB, each command carries the measured joint positions
 and requested velocities. Releasing the stick captures the measured target
 and sends zero velocities. Stale joystick or joint feedback stops motion.
 The nominal presets match the controller YAML and are restored on toggling.
