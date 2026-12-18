@@ -338,6 +338,13 @@ def check_fixed_grasp():
     error = np.degrees(np.arccos(np.clip((np.trace(rotation @ np.diag([1., -1, -1])) - 1) / 2, -1, 1)))
     offset = left.xmat.reshape(3, 3).T @ (site.xpos - left.xpos) - GRASPING_OFFSETS[0]
     print(f'Head insertion vs left grasping frame x180: {error:.3f} deg, {np.linalg.norm(offset) * 1e3:.3f} mm')
+    points = [body.xpos + body.xmat.reshape(3, 3) @ offset
+              for body, offset in zip((left, right), GRASPING_OFFSETS)]
+    toward = (points[1] - points[0]) / np.linalg.norm(points[1] - points[0])
+    aims = [np.degrees(np.arccos(np.clip(axis @ direction, -1, 1))) for axis, direction in (
+        (site.xmat.reshape(3, 3)[:, 2], toward), (right.xmat.reshape(3, 3)[:, 2], -toward))]
+    print(f'Head insertion +Z at the right grasping point: {aims[0]:.2f} deg; '
+          f'right grasping frame +Z at the left one: {aims[1]:.2f} deg')
     target = np.array(STANDING_ANGLES + GRASP_ANGLES)
     gains = np.full(len(target), 200.)
     gains[len(STANDING_ANGLES):] = GRASP_KP
@@ -354,7 +361,7 @@ def check_fixed_grasp():
         tie.assist.step(model, data)
         slip = max(slip, np.abs(relative_positions(data) - references).max())
     print(f'Maximum slip under a 100 N pull: {slip * 1e3:.2f} mm, welds {tie.assist_state(data)}')
-    if error > 0.5 or np.linalg.norm(offset) > 1e-3 or slip > 0.01 or tie.assist_state(data) != (True, True):
+    if error > 0.5 or max(aims) > 1. or np.linalg.norm(offset) > 1e-3 or slip > 0.01 or tie.assist_state(data) != (True, True):
         raise SystemExit('Fixed zip tie grasp check failed')
 
 

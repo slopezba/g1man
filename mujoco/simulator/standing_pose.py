@@ -4,10 +4,11 @@ STANDING_ANGLES = (
     -0.312, 0., 0., 0.669, -0.363, 0.,
     -0.312, 0., 0., 0.669, -0.363, 0.,
     0., 0., 0.,
-    # Left arm solved so that the zip-tie head insertion axes equal the left
-    # grasping frame rotated 180 deg about X (see zip_tie.py).
-    -0.1377, 0.3795, -0.9164, -0.0375, -1.2844, -0.4119, 0.1807,
-    0.2, -0.2, 0., 0.6, 0., 0., 0.,
+    # Arms solved so that the zip-tie head insertion axes equal the left grasping
+    # frame rotated 180 deg about X and point at the right grasping frame, and
+    # the right grasping frame +Z points at the left one (see zip_tie.py).
+    -0.2222, 0.4701, -0.934, 0.0249, -1.2447, -0.3474, 0.122,
+    0.2137, -0.4584, 0.2236, 0.4469, -0.1008, -0.202, 0.211,
 )
 
 

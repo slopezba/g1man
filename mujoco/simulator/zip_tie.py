@@ -24,9 +24,9 @@ GRASPING_FRAMES = ('left_grasping_frame', 'right_grasping_frame')
 GRASPING_OFFSETS = ((0.131408, -0.051200, -0.005638),
                     (0.101430, 0.043836, 0.002559))
 # Support center in the left palm and strip grip in the right palm, in metres.
-HAND_OFFSETS = ((0.131409, -0.04983, 0.007323),
+HAND_OFFSETS = ((0.13127, -0.049823, 0.00736),
                 (0.08992915, 0.03623357, 0.01669962))
-ARC_ROLL = -0.11379607
+ARC_ROLL = -0.12284496
 # Capsule endpoints in distal link frames, in metres and in thumb/middle/index order.
 GRASP_PADS = (
     (
