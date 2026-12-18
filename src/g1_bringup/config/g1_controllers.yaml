@@ -178,7 +178,7 @@ task_priority_controller:
     tasks.Facing_max_distance.group: bimanual
     tasks.Facing_max_distance.left_frame: left_grasping_frame
     tasks.Facing_max_distance.right_frame: right_grasping_frame
-    tasks.Facing_max_distance.left_pointing_axis: [0.0, 0.0, -1.0]
+    tasks.Facing_max_distance.left_pointing_axis: [0.0, 0.0, 1.0]
     tasks.Facing_max_distance.right_pointing_axis: [0.0, 0.0, 1.0]
     tasks.Facing_max_distance.min_distance: 0.02
     tasks.Facing_max_distance.mode: set_based
@@ -210,7 +210,7 @@ task_priority_controller:
     tasks.Facing_pointing.group: bimanual
     tasks.Facing_pointing.left_frame: left_grasping_frame
     tasks.Facing_pointing.right_frame: right_grasping_frame
-    tasks.Facing_pointing.left_pointing_axis: [0.0, 0.0, -1.0]
+    tasks.Facing_pointing.left_pointing_axis: [0.0, 0.0, 1.0]
     tasks.Facing_pointing.right_pointing_axis: [0.0, 0.0, 1.0]
     tasks.Facing_pointing.min_distance: 0.02
     tasks.Facing_pointing.mode: equality
@@ -223,7 +223,7 @@ task_priority_controller:
     tasks.Facing_roll.group: bimanual
     tasks.Facing_roll.left_frame: left_grasping_frame
     tasks.Facing_roll.right_frame: right_grasping_frame
-    tasks.Facing_roll.left_pointing_axis: [0.0, 0.0, -1.0]
+    tasks.Facing_roll.left_pointing_axis: [0.0, 0.0, 1.0]
     tasks.Facing_roll.right_pointing_axis: [0.0, 0.0, 1.0]
     tasks.Facing_roll.min_distance: 0.02
     tasks.Facing_roll.mode: set_based
@@ -241,7 +241,7 @@ task_priority_controller:
     tasks.Facing_distance.group: bimanual
     tasks.Facing_distance.left_frame: left_grasping_frame
     tasks.Facing_distance.right_frame: right_grasping_frame
-    tasks.Facing_distance.left_pointing_axis: [0.0, 0.0, -1.0]
+    tasks.Facing_distance.left_pointing_axis: [0.0, 0.0, 1.0]
     tasks.Facing_distance.right_pointing_axis: [0.0, 0.0, 1.0]
     tasks.Facing_distance.min_distance: 0.02
     tasks.Facing_distance.mode: equality

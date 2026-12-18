@@ -192,7 +192,7 @@ Activate TPIK as above. The existing Cartesian markers command the pose
 tasks. Use the Task Priority Control facing controls or publish a
 `FacingTarget` on `/task_priority/tasks/<id>/facing_target` to command pointing,
 roll and distance. These tasks wait for their first target. For insertion,
-choose left pointing −Z and right pointing +Z.
+use +Z as the pointing axis on both sides (as Girona500: the head and tip frames both have +Z facing the other point).
 
 | Priority | Task | Mode |
 |---|---|---|
@@ -261,7 +261,7 @@ ros2 launch g1_bringup g1_tpik.launch.py scene:=zip_tie facing:=true planning:=t
 ros2 control switch_controllers --activate task_priority_controller
 ros2 action send_goal /manipulation/plan_bimanual_cartesian_trajectory \
   sura_manipulation_actions/action/PlanBimanualCartesianTrajectory \
-  "{left_pointing_axis: {z: -1.0}, right_pointing_axis: {z: 1.0}, roll_angle: 0.0, distance: 0.20, pointing_tolerance: 0.10, roll_tolerance: 0.15, distance_tolerance: 0.02, execution_backend: facing, use_stpik: true, execute: true}"
+  "{left_pointing_axis: {z: 1.0}, right_pointing_axis: {z: 1.0}, roll_angle: 0.0, distance: 0.20, pointing_tolerance: 0.10, roll_tolerance: 0.15, distance_tolerance: 0.02, execution_backend: facing, use_stpik: true, execute: true}"
 ```
 
 The facing planner uses the relayed offsets on all four facing tasks.
