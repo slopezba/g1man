@@ -252,7 +252,8 @@ class GraspAssist:
 class ZipTie:
     def __init__(self, scene_path, timestep, grasp_assist=False, *,
                  min_closure=ASSIST_MIN_CLOSURE, release_closure=ASSIST_RELEASE_CLOSURE,
-                 max_distance=ASSIST_MAX_DISTANCE, initial_grasp=ASSIST_INITIAL_GRASP):
+                 max_distance=ASSIST_MAX_DISTANCE, initial_grasp=ASSIST_INITIAL_GRASP,
+                 hang=False):
         directory = asset_directory()
         asset = json.loads((directory / 'asset.json').read_text())
         segments = asset['segments']
@@ -373,6 +374,10 @@ class ZipTie:
                                   solimp=[0.999, 0.9999, 0.001, 0.5, 2],
                                   data=[0] * 6 + [1, 0, 0, 0, WELD_TORQUE_SCALE, 0])
 
+        if hang:
+            from hang import add_pelvis_weld
+
+            add_pelvis_weld(spec)
         self.model = spec.compile()
         self.motor_qpos, self.motor_dofs = motor_addresses(self.model)
         self.assist = None

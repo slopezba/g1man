@@ -17,6 +17,11 @@ It is computed as the inverse of the robot-state-publisher `pelvis -> torso_link
 transform, so `world` coincides with the TPIK anchor without giving `torso_link`
 a second TF parent.
 
+Use `hang:=true` to simulate the robot hanging from a rigid harness: the pelvis
+is welded to the world (the free joint stays, so every index is unchanged) and
+the legs and arms move freely. It is meant to validate kinematics without
+balance, and works with every scene. The default (`false`) is unchanged.
+
 The joint and IMU broadcasters start active. The hardware starts its
 arm blend ramp and holds measured arm positions while TPIK is inactive.
 Once ready, activate TPIK explicitly.

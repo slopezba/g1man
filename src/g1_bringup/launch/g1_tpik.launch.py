@@ -105,6 +105,7 @@ def launch_setup(context):
             condition=IfCondition(LaunchConfiguration('start_sim')),
             launch_arguments={
                 'headless': LaunchConfiguration('headless'),
+                'hang': LaunchConfiguration('hang'),
                 'scene': LaunchConfiguration('scene'),
                 'grasp_assist': LaunchConfiguration('grasp_assist'),
                 'brida_fixed_frame': 'world' if world_tf else 'pelvis',
@@ -182,5 +183,7 @@ def generate_launch_description():
                               description='Start planning markers when planning is enabled.'),
         DeclareLaunchArgument('no_hand_joint_states', default_value='false'),
         DeclareLaunchArgument('headless', default_value='false'),
+        DeclareLaunchArgument('hang', default_value='false',
+                              description='Simulate the robot hanging from a rigid harness (pelvis fixed).'),
         OpaqueFunction(function=launch_setup),
     ])
