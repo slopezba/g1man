@@ -335,9 +335,9 @@ def check_fixed_grasp():
     left, right = (data.body(name) for name in HANDS)
     site = data.site(HEAD_INSERTION)
     rotation = left.xmat.reshape(3, 3).T @ site.xmat.reshape(3, 3)
-    error = np.degrees(np.arccos(np.clip((np.trace(rotation @ np.diag([1., -1, -1])) - 1) / 2, -1, 1)))
+    error = np.degrees(np.arccos(np.clip((np.trace(rotation @ np.diag([-1., 1, -1])) - 1) / 2, -1, 1)))
     offset = left.xmat.reshape(3, 3).T @ (site.xpos - left.xpos) - GRASPING_OFFSETS[0]
-    print(f'Head insertion vs left grasping frame x180: {error:.3f} deg, {np.linalg.norm(offset) * 1e3:.3f} mm')
+    print(f'Head insertion vs left grasping frame y180: {error:.3f} deg, {np.linalg.norm(offset) * 1e3:.3f} mm')
     points = [body.xpos + body.xmat.reshape(3, 3) @ offset
               for body, offset in zip((left, right), GRASPING_OFFSETS)]
     toward = (points[1] - points[0]) / np.linalg.norm(points[1] - points[0])

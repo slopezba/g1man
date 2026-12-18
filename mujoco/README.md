@@ -46,7 +46,7 @@ To start MuJoCo and the policy directly from the repository root, run `python3 m
 
 Use `scene:=dex3` (the default) for the G1 with Dex3 hands on a plain floor.
 `scene:=zip_tie` starts with the left Dex3 fingers pinching the head and the
-right fingers pinching the strip 15 cm from the free tip. Set
+right fingers pinching the strip 8 cm from the free tip. Set
 `grasp_assist:=true` (direct simulator flag `--grasp-assist`) to enable
 capture and release. It defaults to off. `scene:=legacy` selects the rubber-hand robot with the
 original objects and terrain. The direct simulator takes the same scene names

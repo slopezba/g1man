@@ -31,7 +31,7 @@ def site_pose(data, site_name, frame, stamp, axis_signs=(1, 1, 1)):
 def facing_offset_poses(data, stamp):
     # The tip is rotated 180 deg about its local X (Stonefish convention: insertion +Z
     # follows the strip from the last joint to the tip). The head insertion site is
-    # already held as the left grasping frame rotated 180 deg about X, so it is
+    # already held as the left grasping frame rotated 180 deg about Y, so it is
     # published as it is.
     head = site_pose(data, HEAD_INSERTION, HANDS[0], stamp)
     tip = site_pose(data, TIP, HANDS[1], stamp, axis_signs=(1, -1, -1))

@@ -5,10 +5,11 @@ STANDING_ANGLES = (
     -0.312, 0., 0., 0.669, -0.363, 0.,
     0., 0., 0.,
     # Arms solved so that the zip-tie head insertion axes equal the left grasping
-    # frame rotated 180 deg about X and point at the right grasping frame, and
-    # the strip direction toward its tip is the right grasping frame +Z.
-    -0.06231, 0.46671, -0.68141, -0.0164, -1.77772, -0.27721, 0.00984,
-    0.18608, -0.46071, 0.07878, 0.28433, 0.51425, -0.29481, 0.58375,
+    # frame rotated 180 deg about Y (X and Z reversed), the head +Z points at the
+    # right grasping frame, and the strip direction toward its tip is the right
+    # grasping frame +Z.
+    -0.53761, 0.80292, -0.65667, -0.35085, -1.40951, -0.12353, -1.08872,
+    0.35083, -0.72021, 0.36869, 0.23504, 1.01974, 0.4835, 1.41443,
 )
 
 

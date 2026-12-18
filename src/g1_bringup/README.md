@@ -125,10 +125,10 @@ ros2 launch g1_bringup g1_gcs.launch.py scene:=zip_tie
 ```
 
 By default (`fixed_grasp:=true`) both hands hold the tie rigidly by software:
-the left hand holds the head and the right hand the strip 15 cm from its free
+the left hand holds the head and the right hand the strip 8 cm from its free
 tip, with welds that never release and no finger contact physics. The arm
 standing poses are solved so that the head insertion axes equal
-`left_grasping_frame` rotated 180 deg about X, at its origin, with the head
+`left_grasping_frame` rotated 180 deg about Y (X and Z reversed), at its origin, with the head
 +Z pointing at `right_grasping_frame`, and the strip direction toward its free
 tip equal to the `+Z` of `right_grasping_frame`
 (`check_zip_tie.py --fixed` verifies it and a 100 N pull). `grasp_assist:=true`

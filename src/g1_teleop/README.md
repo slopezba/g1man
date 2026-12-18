@@ -53,7 +53,7 @@ Triggers continue to operate the selected arm's hand.
 At full trigger press, closure changes by 1.0 per second by default. Each
 hand starts at the closed end of its pose range in the `zip_tie` scene.
 The scene's closed poses match the simulator's left Z-face support pinch
-and right strip pinch 15 cm from the free tip.
+and right strip pinch 8 cm from the free tip.
 After its first trigger command, the node keeps publishing that hand's
 command even when the trigger is released or the other hand is selected.
 The topics are `/dex3/left/cmd` and `/dex3/right/cmd`.
