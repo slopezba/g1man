@@ -129,9 +129,10 @@ the left hand holds the head and the right hand the strip 15 cm from its free
 tip, with welds that never release and no finger contact physics. The arm
 standing poses are solved so that the head insertion axes equal
 `left_grasping_frame` rotated 180 deg about X, at its origin, with the head
-+Z pointing at `right_grasping_frame` and the right `+Z` pointing back at the
-left one, which is the zero-error pointing of the facing tasks
-(`check_zip_tie.py --fixed` verifies it and a 100 N pull). The arm defaults,
++Z pointing at `right_grasping_frame`, and the strip direction toward its free
+tip equal to the `+Z` of `right_grasping_frame`
+(`check_zip_tie.py --fixed` verifies it and a 100 N pull). `grasp_assist:=true`
+has no effect while `fixed_grasp:=true`. The arm defaults,
 `ARC_ROLL` and the `left_nominal` / `right_nominal` targets changed accordingly. With
 `fixed_grasp:=false` the finger-contact grip is used instead, but its pads were
 fitted to the previous head orientation and no longer match it.

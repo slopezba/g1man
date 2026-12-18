@@ -342,9 +342,10 @@ def check_fixed_grasp():
               for body, offset in zip((left, right), GRASPING_OFFSETS)]
     toward = (points[1] - points[0]) / np.linalg.norm(points[1] - points[0])
     aims = [np.degrees(np.arccos(np.clip(axis @ direction, -1, 1))) for axis, direction in (
-        (site.xmat.reshape(3, 3)[:, 2], toward), (right.xmat.reshape(3, 3)[:, 2], -toward))]
+        (site.xmat.reshape(3, 3)[:, 2], toward),
+        (-data.site(TIP).xmat.reshape(3, 3)[:, 2], right.xmat.reshape(3, 3)[:, 2]))]
     print(f'Head insertion +Z at the right grasping point: {aims[0]:.2f} deg; '
-          f'right grasping frame +Z at the left one: {aims[1]:.2f} deg')
+          f'strip direction to the tip vs right grasping frame +Z: {aims[1]:.2f} deg')
     target = np.array(STANDING_ANGLES + GRASP_ANGLES)
     gains = np.full(len(target), 200.)
     gains[len(STANDING_ANGLES):] = GRASP_KP
