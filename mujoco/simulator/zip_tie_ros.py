@@ -29,10 +29,11 @@ def site_pose(data, site_name, frame, stamp, axis_signs=(1, 1, 1)):
 
 
 def facing_offset_poses(data, stamp):
-    # Head and tip are both rotated 180 deg about their local X. For the tip this is
-    # the Stonefish convention (insertion +Z follows the strip from the last joint
-    # to the tip); the head grasp is flipped the same way.
-    head = site_pose(data, HEAD_INSERTION, HANDS[0], stamp, axis_signs=(1, -1, -1))
+    # The tip is rotated 180 deg about its local X (Stonefish convention: insertion +Z
+    # follows the strip from the last joint to the tip). The head insertion site is
+    # already held as the left grasping frame rotated 180 deg about X, so it is
+    # published as it is.
+    head = site_pose(data, HEAD_INSERTION, HANDS[0], stamp)
     tip = site_pose(data, TIP, HANDS[1], stamp, axis_signs=(1, -1, -1))
     for message, frame, offset in zip((head, tip), GRASPING_FRAMES, GRASPING_OFFSETS):
         message.header.frame_id = frame

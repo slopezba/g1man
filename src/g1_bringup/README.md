@@ -124,9 +124,17 @@ ros2 launch g1_bringup g1_tpik.launch.py scene:=zip_tie
 ros2 launch g1_bringup g1_gcs.launch.py scene:=zip_tie
 ```
 
-The left Dex3 fingers pinch the zip tie head, and the right fingers pinch
-the strip 15 cm from its free tip. Set `grasp_assist:=true` on
-`g1_tpik.launch.py` or `g1_sim.launch.py` to enable per-hand capture and release.
+By default (`fixed_grasp:=true`) both hands hold the tie rigidly by software:
+the left hand holds the head and the right hand the strip 15 cm from its free
+tip, with welds that never release and no finger contact physics. The left
+arm standing pose is solved so that the head insertion axes equal
+`left_grasping_frame` rotated 180 deg about X, at its origin
+(`check_zip_tie.py --fixed` verifies it and a 100 N pull). The left arm
+default and the `left_nominal` target changed accordingly. With
+`fixed_grasp:=false` the finger-contact grip is used instead, but its pads were
+fitted to the previous head orientation and no longer match it.
+Set `grasp_assist:=true` on
+`g1_tpik.launch.py` or `g1_sim.launch.py` (together with `fixed_grasp:=false`) to enable per-hand capture and release.
 Both grasps start engaged at reset. Each hand releases below 0.60 measured
 closure and can recapture above 0.65 if the feature is inside the palm's
 box and within 18 mm of its nominal position. The transient-local topic

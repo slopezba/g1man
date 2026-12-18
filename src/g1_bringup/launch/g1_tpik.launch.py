@@ -106,6 +106,7 @@ def launch_setup(context):
             launch_arguments={
                 'headless': LaunchConfiguration('headless'),
                 'hang': LaunchConfiguration('hang'),
+                'fixed_grasp': LaunchConfiguration('fixed_grasp'),
                 'scene': LaunchConfiguration('scene'),
                 'grasp_assist': LaunchConfiguration('grasp_assist'),
                 'brida_fixed_frame': 'world' if world_tf else 'pelvis',
@@ -183,6 +184,8 @@ def generate_launch_description():
                               description='Start planning markers when planning is enabled.'),
         DeclareLaunchArgument('no_hand_joint_states', default_value='false'),
         DeclareLaunchArgument('headless', default_value='false'),
+        DeclareLaunchArgument('fixed_grasp', default_value='true',
+                              description='Hold the zip tie rigidly by software (scene:=zip_tie); false restores the finger grip.'),
         DeclareLaunchArgument('hang', default_value='false',
                               description='Simulate the robot hanging from a rigid harness (pelvis fixed).'),
         OpaqueFunction(function=launch_setup),

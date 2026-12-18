@@ -23,6 +23,9 @@ def start_simulation(context):
     if IfCondition(LaunchConfiguration('grasp_assist')).evaluate(context):
         sim_cmd.append('--grasp-assist')
 
+    if IfCondition(LaunchConfiguration('fixed_grasp')).evaluate(context):
+        sim_cmd.append('--fixed-grasp')
+
     if IfCondition(LaunchConfiguration('hang')).evaluate(context):
         sim_cmd.append('--hang')
 
@@ -54,6 +57,8 @@ def generate_launch_description():
         DeclareLaunchArgument('scene', default_value='dex3', choices=['dex3', 'zip_tie', 'legacy']),
         DeclareLaunchArgument('no_hand_joint_states', default_value='false'),
         DeclareLaunchArgument('headless', default_value='false'),
+        DeclareLaunchArgument('fixed_grasp', default_value='true',
+                              description='Hold the zip tie rigidly by software in the zip-tie scene.'),
         DeclareLaunchArgument('hang', default_value='false',
                               description='Weld the G1 pelvis to the world to validate kinematics.'),
         OpaqueFunction(function=start_simulation),

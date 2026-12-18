@@ -368,7 +368,7 @@ task_priority_controller:
       - left_wrist_roll_joint
       - left_wrist_pitch_joint
       - left_wrist_yaw_joint
-    tasks.left_nominal.target: [0.2, 0.2, 0.0, 0.6, 0.0, 0.0, 0.0]
+    tasks.left_nominal.target: [-0.1377, 0.3795, -0.9164, -0.0375, -1.2844, -0.4119, 0.1807]
     tasks.left_nominal.gain: [0.2, 0.2, 0.2, 0.2, 0.2, 0.2, 0.2]
     tasks.right_nominal.plugin: task_priority_kinematic_control/JointNominalTask
     tasks.right_nominal.enabled: true

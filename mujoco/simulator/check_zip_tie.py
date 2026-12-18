@@ -325,12 +325,50 @@ def run(tie, trial, duration):
     return healthy and not dropped.any() and max(peak_drift) < drift_limit and max(rms) < 0.05
 
 
+def check_fixed_grasp():
+    """The software-fixed grasp (pelvis welded): head axes, no slip under a 100 N pull."""
+    from zip_tie import GRASPING_OFFSETS, HEAD_INSERTION
+
+    tie = ZipTie(Path(__file__).with_name(ROBOT_SCENE), SIMULATE_DT, hang=True, fixed=True)
+    model, data = tie.model, mj.MjData(tie.model)
+    tie.place_standing(data)
+    left, right = (data.body(name) for name in HANDS)
+    site = data.site(HEAD_INSERTION)
+    rotation = left.xmat.reshape(3, 3).T @ site.xmat.reshape(3, 3)
+    error = np.degrees(np.arccos(np.clip((np.trace(rotation @ np.diag([1., -1, -1])) - 1) / 2, -1, 1)))
+    offset = left.xmat.reshape(3, 3).T @ (site.xpos - left.xpos) - GRASPING_OFFSETS[0]
+    print(f'Head insertion vs left grasping frame x180: {error:.3f} deg, {np.linalg.norm(offset) * 1e3:.3f} mm')
+    target = np.array(STANDING_ANGLES + GRASP_ANGLES)
+    gains = np.full(len(target), 200.)
+    gains[len(STANDING_ANGLES):] = GRASP_KP
+    damping = np.full(len(target), 5.)
+    damping[len(STANDING_ANGLES):] = GRASP_KD
+    chord = right.xpos - left.xpos
+    chord /= np.linalg.norm(chord)
+    references = relative_positions(data)
+    slip = 0.
+    for step in range(6000):
+        data.xfrc_applied[right.id, :3] = chord * 100. * step / 6000
+        data.ctrl[:] = (gains * (target - data.qpos[tie.motor_qpos])
+                        - damping * data.qvel[tie.motor_dofs])
+        tie.assist.step(model, data)
+        slip = max(slip, np.abs(relative_positions(data) - references).max())
+    print(f'Maximum slip under a 100 N pull: {slip * 1e3:.2f} mm, welds {tie.assist_state(data)}')
+    if error > 0.5 or np.linalg.norm(offset) > 1e-3 or slip > 0.01 or tie.assist_state(data) != (True, True):
+        raise SystemExit('Fixed zip tie grasp check failed')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--fixed', action='store_true',
+                        help='Check the software-fixed grasp instead of the finger grip.')
     parser.add_argument('--grasp-assist', action='store_true')
     parser.add_argument('--standing-seconds', type=int, default=20)
     parser.add_argument('--trial', choices=(*HOLD_TRIALS, *RELEASE_HAND, ASSIST_ONLY_TRIAL))
     args = parser.parse_args()
+    if args.fixed:
+        check_fixed_grasp()
+        return
     if args.standing_seconds < 8:
         parser.error('--standing-seconds must be at least 8')
     if args.trial == ASSIST_ONLY_TRIAL and not args.grasp_assist:

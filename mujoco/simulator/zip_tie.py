@@ -24,7 +24,7 @@ GRASPING_FRAMES = ('left_grasping_frame', 'right_grasping_frame')
 GRASPING_OFFSETS = ((0.131408, -0.051200, -0.005638),
                     (0.101430, 0.043836, 0.002559))
 # Support center in the left palm and strip grip in the right palm, in metres.
-HAND_OFFSETS = ((0.12096581, -0.03605042, 0.00744284),
+HAND_OFFSETS = ((0.131409, -0.04983, 0.007323),
                 (0.08992915, 0.03623357, 0.01669962))
 ARC_ROLL = -0.11379607
 # Capsule endpoints in distal link frames, in metres and in thumb/middle/index order.
@@ -249,11 +249,32 @@ class GraspAssist:
             data.eq_active[self.welds] = engaged
 
 
+class FixedGrasp(GraspAssist):
+    """Both hands hold the tie rigidly by software: the welds never release.
+
+    The relative pose of each hand and its tie part is captured when the tie is
+    placed, so the fingers and pads play no role (no pads exist in this mode).
+    """
+
+    def __init__(self, model):
+        self.model = model
+        self.initial_grasp = True
+        self.welds = [model.equality(f'brida_{side}_weld').id for side in ('left', 'right')]
+        self.features = [model.site(name).id for name in (HEAD, STRIP_GRIP)]
+
+    def update(self, data):
+        data.eq_active[self.welds] = True
+
+    def step(self, model, data):
+        self.update(data)
+        mj.mj_step(model, data)
+
+
 class ZipTie:
     def __init__(self, scene_path, timestep, grasp_assist=False, *,
                  min_closure=ASSIST_MIN_CLOSURE, release_closure=ASSIST_RELEASE_CLOSURE,
                  max_distance=ASSIST_MAX_DISTANCE, initial_grasp=ASSIST_INITIAL_GRASP,
-                 hang=False):
+                 hang=False, fixed=False):
         directory = asset_directory()
         asset = json.loads((directory / 'asset.json').read_text())
         segments = asset['segments']
@@ -281,7 +302,7 @@ class ZipTie:
         spec.option.cone = mj.mjtCone.mjCONE_ELLIPTIC
         spec.option.noslip_iterations = 25
         pad_friction = ([1.6, 0.008, 0.0005], [2.0, 0.16, 0.012])
-        for side, pads, friction in zip(('left', 'right'), GRASP_PADS, pad_friction):
+        for side, pads, friction in zip(('left', 'right'), () if fixed else GRASP_PADS, pad_friction):
             for finger, (center, anchor) in zip(PAD_LINKS, pads):
                 body = spec.body(f'{side}_hand_{finger}_link')
                 body.add_geom(
@@ -366,7 +387,7 @@ class ZipTie:
             orientation = palm_inverse @ attached.xmat.reshape(3, 3)
             spec.body(palm.name).add_site(name=hand_site, pos=offset, quat=quaternion(orientation),
                                           rgba=[0, 0, 0, 0])
-        if grasp_assist:
+        if grasp_assist or fixed:
             for side, palm, part in zip(('left', 'right'), HANDS, (HEAD, self.segment_names[grip_index])):
                 spec.add_equality(name=f'brida_{side}_weld', type=mj.mjtEq.mjEQ_WELD,
                                   objtype=mj.mjtObj.mjOBJ_BODY, name1=palm, name2=part,
@@ -384,6 +405,9 @@ class ZipTie:
         self.grasp_preload = np.zeros(len(GRASP_ANGLES))
         data = mj.MjData(self.model)
         self.place_standing(data)
+        if fixed:
+            self.assist = FixedGrasp(self.model)
+            return
         # Convert the right pad forces to joint torques at the fitted pinch.
         jacobian = np.empty((3, self.model.nv))
         finger_dofs = self.motor_dofs[len(STANDING_ANGLES):]

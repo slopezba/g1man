@@ -173,6 +173,8 @@ def main():
     parser.add_argument("--brida-fixed-frame", default="pelvis",
                         help="Wait for this TF frame before publishing the zip tie.")
     parser.add_argument("--scene", choices=["dex3", "zip_tie", "legacy"], default="dex3")
+    parser.add_argument("--fixed-grasp", action="store_true",
+                        help="Hold the zip tie rigidly by software (no finger physics, never released).")
     parser.add_argument("--hang", action="store_true",
                         help="Weld the pelvis to the world, as if the robot hung from a rigid harness.")
     parser.add_argument("--no-hand-joint-states", action="store_true",
@@ -188,7 +190,8 @@ def main():
     if args.scene == "zip_tie":
         from zip_tie import ZipTie
 
-        zip_tie = ZipTie(scene_path, config.SIMULATE_DT, grasp_assist=args.grasp_assist, hang=args.hang)
+        zip_tie = ZipTie(scene_path, config.SIMULATE_DT, grasp_assist=args.grasp_assist, hang=args.hang,
+                          fixed=args.fixed_grasp)
         mj_model = zip_tie.model
     elif args.hang:
         from hang import hung_model
