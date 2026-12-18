@@ -69,10 +69,10 @@ shifts during standing teleop. Joint-limit repulsion enters 0.10 rad before
 the bound and targets 0.15 rad inside it, using the CIRTESUB gain of 1 s⁻¹
 for gentle recovery and hysteresis around the activation threshold.
 
-The controller checks 11 capsules covering the upper arms, forearms, wrists,
-Dex3 hands, chest, head and pelvis. The compact mirrored hand capsules
-approximate the palm and fingers in the standing and zip-tie poses.
-Connected volumes at the shoulders, elbows and wrists are excluded where
+The controller checks 9 capsules covering the upper arms, forearms, wrists,
+chest, head and pelvis. The Dex3 hands have no capsule, so they can touch the
+body or the other hand freely (the `*_hand_capsule_*` frames remain in the URDF
+but are unused). Connected volumes at the shoulders, elbows and wrists are excluded where
 their capsules overlap by design. The pelvis capsule is fixed to
 `torso_link` at neutral waist.
 

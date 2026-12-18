@@ -111,11 +111,9 @@ task_priority_controller:
       - left_upper_arm
       - left_forearm
       - left_wrist
-      - left_hand
       - right_upper_arm
       - right_forearm
       - right_wrist
-      - right_hand
       - torso
       - pelvis
       - head
@@ -128,9 +126,6 @@ task_priority_controller:
     tasks.self_collision_avoidance.capsules.left_wrist.start_frame: left_wrist_roll_link
     tasks.self_collision_avoidance.capsules.left_wrist.end_frame: left_hand_palm_link
     tasks.self_collision_avoidance.capsules.left_wrist.radius: 0.035
-    tasks.self_collision_avoidance.capsules.left_hand.start_frame: left_hand_capsule_start
-    tasks.self_collision_avoidance.capsules.left_hand.end_frame: left_hand_capsule_end
-    tasks.self_collision_avoidance.capsules.left_hand.radius: 0.045
     tasks.self_collision_avoidance.capsules.right_upper_arm.start_frame: right_upper_arm_capsule_start
     tasks.self_collision_avoidance.capsules.right_upper_arm.end_frame: right_elbow_link
     tasks.self_collision_avoidance.capsules.right_upper_arm.radius: 0.043
@@ -140,9 +135,6 @@ task_priority_controller:
     tasks.self_collision_avoidance.capsules.right_wrist.start_frame: right_wrist_roll_link
     tasks.self_collision_avoidance.capsules.right_wrist.end_frame: right_hand_palm_link
     tasks.self_collision_avoidance.capsules.right_wrist.radius: 0.035
-    tasks.self_collision_avoidance.capsules.right_hand.start_frame: right_hand_capsule_start
-    tasks.self_collision_avoidance.capsules.right_hand.end_frame: right_hand_capsule_end
-    tasks.self_collision_avoidance.capsules.right_hand.radius: 0.045
     tasks.self_collision_avoidance.capsules.torso.start_frame: torso_capsule_lower
     tasks.self_collision_avoidance.capsules.torso.end_frame: torso_capsule_upper
     tasks.self_collision_avoidance.capsules.torso.radius: 0.101
@@ -161,14 +153,10 @@ task_priority_controller:
       - "left_upper_arm,left_forearm"
       - "left_upper_arm,left_wrist"
       - "left_forearm,left_wrist"
-      - "left_forearm,left_hand"
-      - "left_wrist,left_hand"
       - "left_upper_arm,torso"
       - "right_upper_arm,right_forearm"
       - "right_upper_arm,right_wrist"
       - "right_forearm,right_wrist"
-      - "right_forearm,right_hand"
-      - "right_wrist,right_hand"
       - "right_upper_arm,torso"
 
     # Cap the grasping-frame separation before the pose tasks.
