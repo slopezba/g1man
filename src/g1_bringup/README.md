@@ -69,13 +69,15 @@ shifts during standing teleop. Joint-limit repulsion enters 0.10 rad before
 the bound and targets 0.15 rad inside it, using the CIRTESUB gain of 1 s⁻¹
 for gentle recovery and hysteresis around the activation threshold.
 
-The controller checks 11 capsules covering the upper arms, forearms, wrists,
-Dex3 palm and finger envelopes, chest, head and pelvis. The hand envelopes
-are fitted to the MuJoCo boxes over the open-to-grasp travel. The pelvis
-capsule is fixed to `torso_link` at neutral waist. The legs move independently
-under FastSAC and are outside the two arm chains. The 40 checked pairs include
-cross-arm pairs and arm-to-body pairs. Connected volumes at the shoulders,
-elbows, wrists and torso are excluded where their capsules overlap by design.
+The controller checks 15 capsules covering the upper arms, forearms, wrists,
+Dex3 hands, chest, head, pelvis, thighs and shanks. The thigh and shank
+capsules are fitted to the hip-yaw and knee STL meshes. The symmetric hand
+capsules approximate the palm and fingers in the standing and zip-tie poses.
+Connected volumes at the shoulders, elbows, wrists, pelvis and knees are
+excluded where their capsules overlap by design. The pelvis capsule is fixed
+to `torso_link` at neutral waist. The shared TPIK backend currently receives
+only arm joint positions, so leg capsules use zero leg joint angles in its
+kinematics. The FastSAC policy moves the actual legs independently.
 
 Repulsion starts at 45 mm of surface clearance and releases at about 60 mm.
 This leaves 25 mm of approach margin before the 20 mm diagnostic safety
@@ -198,7 +200,7 @@ use +Z as the pointing axis on both sides (as Girona500: the head and tip frames
 |---|---|---|
 | 0 | `joint_limits` | Joint limits |
 | 1 | `self_collision_avoidance` | Capsule clearance |
-| 2 | `Facing_max_distance` | Set-based, activates at 0.45 m, holds 0.43 m, limit 0.50 m |
+| 2 | `Facing_max_distance` | Set-based, activates at 0.53 m, holds 0.51 m, limit 0.58 m |
 | 3 | `left_pose` | Cartesian pose |
 | 4 | `right_pose` | Cartesian pose |
 | 5 | `Facing_pointing` | Equality |
@@ -225,13 +227,11 @@ The fixed grasping-frame origins in the palm are (0.131408, -0.051200,
 They are the midpoint of the two non-thumb pad capsule centres: average each
 GRASP_PADS endpoint pair, apply the Dex3 middle/index joint transforms at
 GRASP_ANGLES in standing_pose.py, then average the two palm-relative centres.
-They lie about 20 mm and 13 mm from the respective hand capsule endpoints,
-and 22 mm and 20 mm from the physical HAND_OFFSETS. The collision capsule
-geometry is unchanged. The planning markers render the Dex3 hand in the fitted
+They lie about 22 mm and 20 mm from the physical HAND_OFFSETS. The planning markers render the Dex3 hand in the fitted
 pinch relative to these frames (with the inverse feature offset in facing mode).
 Both planning markers and Cartesian goals use world.
 At the fitted standing grasp the material tip is 0.5115 m from the slot,
-above the maximum-distance task's 0.45 m activation threshold.
+below the maximum-distance task's 0.53 m activation threshold.
 
 ## Cartesian planning
 

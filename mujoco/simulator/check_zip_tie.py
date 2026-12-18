@@ -120,8 +120,8 @@ def check_facing_offsets(tie):
         print(f'{frame}: quaternion norm {np.linalg.norm(quat):.6f}, '
               f'+Z in grasping frame {axes[:, 2].round(4)}, insertion dot {world_axes[:, 2] @ direction:.6f}')
     distance = np.linalg.norm(positions[1] - positions[0])
-    threshold = 'below' if distance < 0.45 else 'at or above'
-    print(f'Initial slot-to-tip distance {distance:.4f} m ({threshold} 0.45 m)')
+    threshold = 'below' if distance < 0.53 else 'at or above'
+    print(f'Initial slot-to-tip distance {distance:.4f} m ({threshold} 0.53 m)')
 
 
 def send_hand_target(bridge, hand, closure, now):

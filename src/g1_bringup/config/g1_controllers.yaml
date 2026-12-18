@@ -119,10 +119,14 @@ task_priority_controller:
       - torso
       - pelvis
       - head
+      - left_thigh
+      - left_shank
+      - right_thigh
+      - right_shank
     tasks.self_collision_avoidance.capsules.left_upper_arm.start_frame: left_upper_arm_capsule_start
     tasks.self_collision_avoidance.capsules.left_upper_arm.end_frame: left_elbow_link
     tasks.self_collision_avoidance.capsules.left_upper_arm.radius: 0.043
-    tasks.self_collision_avoidance.capsules.left_forearm.start_frame: left_elbow_link
+    tasks.self_collision_avoidance.capsules.left_forearm.start_frame: left_forearm_capsule_start
     tasks.self_collision_avoidance.capsules.left_forearm.end_frame: left_wrist_roll_link
     tasks.self_collision_avoidance.capsules.left_forearm.radius: 0.042
     tasks.self_collision_avoidance.capsules.left_wrist.start_frame: left_wrist_roll_link
@@ -130,11 +134,11 @@ task_priority_controller:
     tasks.self_collision_avoidance.capsules.left_wrist.radius: 0.035
     tasks.self_collision_avoidance.capsules.left_hand.start_frame: left_hand_capsule_start
     tasks.self_collision_avoidance.capsules.left_hand.end_frame: left_hand_capsule_end
-    tasks.self_collision_avoidance.capsules.left_hand.radius: 0.064
+    tasks.self_collision_avoidance.capsules.left_hand.radius: 0.045
     tasks.self_collision_avoidance.capsules.right_upper_arm.start_frame: right_upper_arm_capsule_start
     tasks.self_collision_avoidance.capsules.right_upper_arm.end_frame: right_elbow_link
     tasks.self_collision_avoidance.capsules.right_upper_arm.radius: 0.043
-    tasks.self_collision_avoidance.capsules.right_forearm.start_frame: right_elbow_link
+    tasks.self_collision_avoidance.capsules.right_forearm.start_frame: right_forearm_capsule_start
     tasks.self_collision_avoidance.capsules.right_forearm.end_frame: right_wrist_roll_link
     tasks.self_collision_avoidance.capsules.right_forearm.radius: 0.042
     tasks.self_collision_avoidance.capsules.right_wrist.start_frame: right_wrist_roll_link
@@ -142,7 +146,7 @@ task_priority_controller:
     tasks.self_collision_avoidance.capsules.right_wrist.radius: 0.035
     tasks.self_collision_avoidance.capsules.right_hand.start_frame: right_hand_capsule_start
     tasks.self_collision_avoidance.capsules.right_hand.end_frame: right_hand_capsule_end
-    tasks.self_collision_avoidance.capsules.right_hand.radius: 0.066
+    tasks.self_collision_avoidance.capsules.right_hand.radius: 0.045
     tasks.self_collision_avoidance.capsules.torso.start_frame: torso_capsule_lower
     tasks.self_collision_avoidance.capsules.torso.end_frame: torso_capsule_upper
     tasks.self_collision_avoidance.capsules.torso.radius: 0.101
@@ -152,9 +156,25 @@ task_priority_controller:
     tasks.self_collision_avoidance.capsules.head.start_frame: head_capsule_lower
     tasks.self_collision_avoidance.capsules.head.end_frame: head_capsule_upper
     tasks.self_collision_avoidance.capsules.head.radius: 0.080
+    tasks.self_collision_avoidance.capsules.left_thigh.start_frame: left_thigh_capsule_start
+    tasks.self_collision_avoidance.capsules.left_thigh.end_frame: left_thigh_capsule_end
+    tasks.self_collision_avoidance.capsules.left_thigh.radius: 0.061
+    tasks.self_collision_avoidance.capsules.left_shank.start_frame: left_shank_capsule_start
+    tasks.self_collision_avoidance.capsules.left_shank.end_frame: left_shank_capsule_end
+    tasks.self_collision_avoidance.capsules.left_shank.radius: 0.058
+    tasks.self_collision_avoidance.capsules.right_thigh.start_frame: right_thigh_capsule_start
+    tasks.self_collision_avoidance.capsules.right_thigh.end_frame: right_thigh_capsule_end
+    tasks.self_collision_avoidance.capsules.right_thigh.radius: 0.061
+    tasks.self_collision_avoidance.capsules.right_shank.start_frame: right_shank_capsule_start
+    tasks.self_collision_avoidance.capsules.right_shank.end_frame: right_shank_capsule_end
+    tasks.self_collision_avoidance.capsules.right_shank.radius: 0.058
     # The plugin checks all unordered pairs except these.
     # Exclude connected body volumes and the shoulder mounts in the torso.
     tasks.self_collision_avoidance.ignored_collision_pairs:
+      - "left_thigh,pelvis"
+      - "right_thigh,pelvis"
+      - "left_thigh,left_shank"
+      - "right_thigh,right_shank"
       - "torso,pelvis"
       - "torso,head"
       - "pelvis,head"
@@ -184,9 +204,9 @@ task_priority_controller:
     tasks.Facing_max_distance.mode: set_based
     tasks.Facing_max_distance.measure: euclidean
     tasks.Facing_max_distance.gain: [0.5]
-    tasks.Facing_max_distance.activate_at: 0.45
-    tasks.Facing_max_distance.hold_at: 0.43
-    tasks.Facing_max_distance.limit: 0.50
+    tasks.Facing_max_distance.activate_at: 0.53
+    tasks.Facing_max_distance.hold_at: 0.51
+    tasks.Facing_max_distance.limit: 0.58
     tasks.Facing_max_distance.max_repulsive_velocity: 0.05
 
     tasks.left_pose.plugin: task_priority_kinematic_control/EndEffectorPoseTask

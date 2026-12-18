@@ -23,7 +23,7 @@ def test_controller_toggle_is_a_combo_edge():
 @pytest.mark.parametrize('hat,hand', [(1., 0), (-1., 1)])
 def test_dpad_edges_and_independent_modifiers(hat, hand):
     mapping = JoyMapping()
-    assert sample(mapping, hat=hat) == Edges()
+    assert sample(mapping, hat=hat) == Edges(group=0 if hat > 0 else 2)
     assert sample(mapping, hat=hat, rb=True) == Edges(False, hand, True)
     assert sample(mapping, hat=hat, rb=True) == Edges()
     assert sample(mapping, hat=hat, lb=True) == Edges(False, hand, False)
@@ -79,3 +79,41 @@ def test_hand_closure_starts_at_grasp_and_holds_after_trigger_use():
     assert hand.positions() == [0.] * 7
     hand.advance(2.)
     assert hand.positions() == list(range(7))
+
+
+def test_nominal_edges_and_joint_groups():
+    mapping = JoyMapping()
+    axes = [0.5, -0.5, 1., 0., 1., 1., 0., 0.]
+    assert mapping.ingest(axes, [0, 0, 1, 0, 0, 0], 0.).nominal == 0
+    assert mapping.ingest(axes, [0, 0, 1, 0, 0, 0], 0.).nominal is None
+    assert mapping.ingest(axes, [0, 1, 1, 0, 0, 0], 0.).nominal is None
+    assert mapping.ingest(axes, [0, 1, 0, 0, 1, 0], 0.).nominal is None
+    assert mapping.ingest(axes, [0, 1, 0, 0, 0, 0], 0.).nominal == 1
+    axes[7] = 1.
+    assert mapping.ingest(axes, [], 0.).group == 1
+    mapping.joint_group = 1
+    bindings = [0, 1, 4, 0, 1, 4, 0]
+    scales = [-0.3, 0.3, -0.3, -0.3, 0.3, -0.3, -0.3]
+    assert mapping.joint_velocity(0., bindings, scales, .05) == pytest.approx(
+        [0., 0., 0., -.15, -.15, -.3, 0.])
+    assert mapping.joint_velocity(.5, bindings, scales, .05) == [0.] * 7
+    mapping.joint_group = 2
+    assert mapping.joint_velocity(0., bindings, scales, .05) == pytest.approx(
+        [0., 0., 0., 0., 0., 0., -.15])
+
+
+def test_nominal_feedback_hold_and_restore():
+    from g1_teleop.mapping import NominalControl
+
+    names = list('abcdefg')
+    nominal = NominalControl(names, [0.] * 7)
+    moving = [0.3] + [0.] * 6
+    assert nominal.command(moving, 0., .5) is None
+    nominal.feedback(names[::-1], list(range(7)), 1.)
+    assert nominal.command(moving, 1., .5) == (list(range(6, -1, -1)), moving)
+    nominal.feedback(names, [1.] * 7, 1.1)
+    assert nominal.command([0.] * 7, 1.1, .5) == ([1.] * 7, [0.] * 7)
+    assert nominal.command([0.] * 7, 1.2, .5) is None
+    nominal.command(moving, 1.2, .5)
+    assert nominal.command(moving, 2., .5) == ([1.] * 7, [0.] * 7)
+    assert nominal.restore() == ([0.] * 7, [0.] * 7)

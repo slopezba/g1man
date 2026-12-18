@@ -16,6 +16,8 @@ ros2 launch g1_bringup g1_gcs.launch.py scene:=zip_tie
 | Right stick up/down and left/right | Move the selected hand along X and Y |
 | Left stick up/down and left/right | Move along Z and rotate in yaw |
 | LB + right stick left/right and up/down | Rotate in roll and pitch |
+| X / B (no bumpers) | Toggle and select left / right nominal task |
+| D-pad left / up / right (nominal mode, no bumpers) | Select joint group 1 / 2 / 3 |
 | RT | Close the selected hand |
 | LT | Open the selected hand |
 
@@ -23,6 +25,28 @@ The two hand tasks can stay enabled together. Changing the selected hand clears
 the previous hand's feedforward and leaves its target in place. Holding both
 bumpers suppresses D-pad actions. Feedforward is expressed in `torso_link` and
 goes to zero after 0.5 seconds without a joystick message.
+
+When the controller is activated from the gamepad, both nominal tasks start
+disabled, as in CIRTESUB teleop. X/B enables the corresponding task and
+selects it for joint commands, starting at group 1. Press the same button again
+to disable it and restore its configured preset. Selecting a pose task or the
+other nominal task stops the previous joint feedforward. Nominal tasks remain
+enabled independently. Disable the corresponding higher-priority pose task
+with LB + D-pad left/right if direct joint motion is required.
+
+| Joint group | Left stick horizontal | Left stick vertical | Right stick vertical |
+|---|---|---|---|
+| D-pad left | Shoulder pitch | Shoulder roll | Shoulder yaw |
+| D-pad up | Elbow | Wrist roll | Wrist pitch |
+| D-pad right | Wrist yaw | — | — |
+
+The default joint rates are ±0.3 rad/s, with signs and axes configurable in
+the YAML. Move one stick axis to command one joint, or combine axes within
+a group. As in CIRTESUB, each command carries the measured joint positions
+and requested velocities. Releasing the stick captures the measured target
+and sends zero velocities. Stale joystick or joint feedback stops motion.
+The nominal presets match the controller YAML and are restored on toggling.
+Triggers continue to operate the selected arm's hand.
 
 At full trigger press, closure changes by 1.0 per second by default. Each
 hand starts at the closed end of its pose range in the `zip_tie` scene.
