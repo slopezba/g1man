@@ -257,7 +257,7 @@ starting pose from `ros2 run tf2_ros tf2_echo world left_grasping_frame`.
 ```bash
 ros2 action send_goal /manipulation/plan_cartesian_trajectory \
   sura_manipulation_actions/action/PlanCartesianTrajectory \
-  "{arm: left_arm, target_pose: {header: {frame_id: world}, pose: {position: {x: 0.25, y: 0.20, z: 0.0}, orientation: {w: 1.0}}}, execution_backend: pose, use_stpik: true, execute: true}"
+  "{arm: left_arm, target_pose: {header: {frame_id: world}, pose: {position: {x: 0.25, y: 0.20, z: 0.0}, orientation: {w: 1.0}}}, use_stpik: true, execute: true}"
 ```
 
 For the zip-tie facing tasks, start both planners and activate TPIK.
@@ -267,7 +267,7 @@ ros2 launch g1_bringup g1_tpik.launch.py scene:=zip_tie facing:=true planning:=t
 ros2 control switch_controllers --activate task_priority_controller
 ros2 action send_goal /manipulation/plan_bimanual_cartesian_trajectory \
   sura_manipulation_actions/action/PlanBimanualCartesianTrajectory \
-  "{left_pointing_axis: {z: -1.0}, right_pointing_axis: {z: 1.0}, roll_angle: 0.0, distance: 0.20, pointing_tolerance: 0.10, roll_tolerance: 0.15, distance_tolerance: 0.02, execution_backend: facing, use_stpik: true, execute: true}"
+  "{left_pointing_axis: {z: -1.0}, right_pointing_axis: {z: 1.0}, roll_angle: 0.0, distance: 0.20, pointing_tolerance: 0.10, roll_tolerance: 0.15, distance_tolerance: 0.02, use_stpik: true, execute: true}"
 ```
 
 The facing planner uses the grasping frames directly on all four facing tasks.

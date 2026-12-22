@@ -74,7 +74,7 @@ def launch_setup(context):
 
     planners = []
     if IfCondition(LaunchConfiguration('planning')).evaluate(context):
-        for mode, backend in [('single_arm', 'pose')] + ([('bimanual', 'facing')] if facing else []):
+        for mode in ['single_arm'] + (['bimanual'] if facing else []):
             planners.append(GroupAction(actions=[
                 IncludeLaunchDescription(
                     PythonLaunchDescriptionSource(PathJoinSubstitution([
@@ -86,7 +86,6 @@ def launch_setup(context):
                         'robot_namespace': '',
                         'xacro_arguments': f'use_mock:={use_mock}',
                         'planner_mode': mode,
-                        'execution_backend': backend,
                         'autostart': 'true',
                         'launch_marker_visualization': LaunchConfiguration('planning_markers'),
                         'launch_planning_markers': LaunchConfiguration('planning_markers'),
